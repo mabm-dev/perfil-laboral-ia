@@ -2,6 +2,8 @@ import os
 from urllib.parse import urlparse
 import httpx
 
+DEFAULT_OPENROUTER_URL = "https://openrouter.ai/api/v1"
+DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324:free"
 DEFAULT_LOCAL_URLS = (
     "http://127.0.0.1:1234/v1",   # LM Studio local
     "http://127.0.0.1:11434/v1",  # Ollama local
@@ -11,9 +13,18 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
 def _is_local_url(url: str) -> bool:
-    """Restringe las llamadas a servidores locales para evitar APIs externas de pago."""
+    """Restringe las llamadas sin clave a servidores locales."""
     parsed = urlparse(url)
     return parsed.scheme in {"http", "https"} and (parsed.hostname or "").lower() in LOCAL_HOSTS
+
+
+def get_openrouter_config() -> tuple[str, str, str, str]:
+    """Configuracion de OpenRouter (mismo patron que Toreto)."""
+    api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    base_url = (os.getenv("OPENROUTER_BASE_URL", DEFAULT_OPENROUTER_URL).strip() or DEFAULT_OPENROUTER_URL).rstrip("/")
+    model = os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip() or DEFAULT_OPENROUTER_MODEL
+    effort = os.getenv("OPENROUTER_REASONING_EFFORT", "none").strip() or "none"
+    return api_key, base_url, model, effort
 
 
 def get_local_llm_config() -> tuple[str | None, str | None]:
@@ -28,9 +39,15 @@ def get_local_llm_config() -> tuple[str | None, str | None]:
 
 
 def check_local_llm_status() -> dict:
-    """Comprueba si hay un servidor LLM local (LM Studio u Ollama) disponible."""
+    """Comprueba estado de OpenRouter (sin exponer la clave) y de un LLM local."""
+    api_key, or_url, or_model, _ = get_openrouter_config()
     configured_url, configured_model = get_local_llm_config()
     candidates = [configured_url] if configured_url else list(DEFAULT_LOCAL_URLS)
+
+    local_available = False
+    local_url = configured_url
+    local_model = configured_model
+    models: list[str] = []
 
     for base_url in candidates:
         if not base_url or not _is_local_url(base_url):
@@ -40,21 +57,89 @@ def check_local_llm_status() -> dict:
             if response.status_code == 200:
                 payload = response.json()
                 models = [m.get("id") for m in payload.get("data", []) if isinstance(m, dict) and m.get("id")]
-                return {
-                    "available": True,
-                    "url": base_url,
-                    "model": configured_model or (models[0] if models else None),
-                    "models": models,
-                }
+                local_available = True
+                local_url = base_url
+                local_model = configured_model or (models[0] if models else None)
+                break
         except Exception:
             continue
 
     return {
-        "available": False,
-        "url": configured_url,
-        "model": configured_model,
-        "models": [],
+        "available": bool(api_key) or local_available,
+        "provider": "openrouter" if api_key else ("local_llm" if local_available else "rules"),
+        "openrouter_configured": bool(api_key),
+        "openrouter_url": or_url,
+        "openrouter_model": or_model if api_key else None,
+        "url": local_url,
+        "model": local_model,
+        "models": models,
     }
+
+
+def _build_prompt(
+    cv_text: str,
+    offer_text: str,
+    match_percentage: int,
+    detected_skills: list[str],
+    missing_skills: list[str],
+) -> str:
+    return (
+        "Eres un orientador laboral. Responde en espanol con exactamente 3 o 4 "
+        "recomendaciones breves y accionables (una por linea, sin numeracion ni markdown) "
+        "para mejorar este CV frente a la oferta.\n\n"
+        f"Compatibilidad estimada: {match_percentage}%\n"
+        f"Habilidades coincidentes: {', '.join(detected_skills) or 'ninguna'}\n"
+        f"Habilidades faltantes: {', '.join(missing_skills) or 'ninguna'}\n\n"
+        f"CV (extracto): {cv_text[:1800]}\n\n"
+        f"Oferta (extracto): {offer_text[:1800]}"
+    )
+
+
+def _parse_tips(content: str) -> list[str] | None:
+    lines = [line.strip(" -•*\t") for line in content.splitlines()]
+    tips = [line for line in lines if len(line) >= 12]
+    return tips[:5] or None
+
+
+def generate_openrouter_recommendations(
+    cv_text: str,
+    offer_text: str,
+    match_percentage: int,
+    detected_skills: list[str],
+    missing_skills: list[str],
+) -> list[str] | None:
+    """Genera recomendaciones con OpenRouter usando el mismo patron que Toreto."""
+    api_key, base_url, model, effort = get_openrouter_config()
+    if not api_key:
+        return None
+
+    prompt = _build_prompt(cv_text, offer_text, match_percentage, detected_skills, missing_skills)
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.3,
+        "max_tokens": 350,
+    }
+    if effort:
+        payload["reasoning"] = {"effort": effort}
+
+    try:
+        response = httpx.post(
+            f"{base_url}/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=25.0,
+        )
+        if response.status_code != 200:
+            return None
+
+        content = response.json()["choices"][0]["message"]["content"]
+        return _parse_tips(content)
+    except Exception:
+        return None
 
 
 def generate_local_recommendations(
@@ -70,23 +155,14 @@ def generate_local_recommendations(
         return None
 
     status = check_local_llm_status()
-    if not status["available"]:
+    if not status.get("url"):
         return None
 
     selected_model = model or status.get("model")
     if not selected_model:
         return None
 
-    prompt = (
-        "Eres un orientador laboral. Responde en espanol con exactamente 3 o 4 "
-        "recomendaciones breves y accionables (una por linea, sin numeracion ni markdown) "
-        "para mejorar este CV frente a la oferta.\n\n"
-        f"Compatibilidad estimada: {match_percentage}%\n"
-        f"Habilidades coincidentes: {', '.join(detected_skills) or 'ninguna'}\n"
-        f"Habilidades faltantes: {', '.join(missing_skills) or 'ninguna'}\n\n"
-        f"CV (extracto): {cv_text[:1800]}\n\n"
-        f"Oferta (extracto): {offer_text[:1800]}"
-    )
+    prompt = _build_prompt(cv_text, offer_text, match_percentage, detected_skills, missing_skills)
 
     try:
         response = httpx.post(
@@ -103,8 +179,29 @@ def generate_local_recommendations(
             return None
 
         content = response.json()["choices"][0]["message"]["content"]
-        lines = [line.strip(" -•*\t") for line in content.splitlines()]
-        tips = [line for line in lines if len(line) >= 12]
-        return tips[:5] or None
+        return _parse_tips(content)
     except Exception:
         return None
+
+
+def generate_ai_recommendations(
+    cv_text: str,
+    offer_text: str,
+    match_percentage: int,
+    detected_skills: list[str],
+    missing_skills: list[str],
+) -> tuple[list[str] | None, str | None]:
+    """Prioridad: OpenRouter (patron Toreto) -> LLM local -> None (reglas locales)."""
+    or_tips = generate_openrouter_recommendations(
+        cv_text, offer_text, match_percentage, detected_skills, missing_skills
+    )
+    if or_tips:
+        return or_tips, "openrouter"
+
+    local_tips = generate_local_recommendations(
+        cv_text, offer_text, match_percentage, detected_skills, missing_skills
+    )
+    if local_tips:
+        return local_tips, "local_llm"
+
+    return None, None

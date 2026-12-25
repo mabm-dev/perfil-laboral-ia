@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiGet, apiPost } from '../api'
+import { apiDelete, apiGet, apiPost } from '../api'
 
 function AnalysesPage() {
   const [cvs, setCvs] = useState([])
@@ -51,6 +51,16 @@ function AnalysesPage() {
       setError(err.message)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleDelete(id) {
+    setError('')
+    try {
+      await apiDelete(`/analyses/${id}`)
+      setAnalyses((current) => current.filter((analysis) => analysis.id !== id))
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -151,6 +161,16 @@ function AnalysesPage() {
                     </ul>
                   </div>
                 )}
+
+                <div className="tracking-actions">
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    onClick={() => handleDelete(analysis.id)}
+                  >
+                    Eliminar análisis
+                  </button>
+                </div>
               </li>
             )
           })}

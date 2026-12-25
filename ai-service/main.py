@@ -2,7 +2,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from analyzer import analyze_cv_against_offer, extract_text_from_pdf
-from local_llm import check_local_llm_status, generate_local_recommendations
+from local_llm import check_local_llm_status, generate_ai_recommendations
 
 app = FastAPI(title="PerfilLaboralIA AI Service")
 
@@ -46,16 +46,16 @@ def analyze(payload: AnalyzeRequest):
 
     result = analyze_cv_against_offer(payload.cv_text, payload.offer_text)
 
-    local_tips = generate_local_recommendations(
+    ai_tips, source = generate_ai_recommendations(
         cv_text=payload.cv_text,
         offer_text=payload.offer_text,
         match_percentage=result["match_percentage"],
         detected_skills=result["detected_skills"],
         missing_skills=result["missing_skills"],
     )
-    if local_tips:
-        result["recommendations"] = local_tips
-        result["recommendation_source"] = "local_llm"
+    if ai_tips and source:
+        result["recommendations"] = ai_tips
+        result["recommendation_source"] = source
     else:
         result["recommendation_source"] = "rules"
 

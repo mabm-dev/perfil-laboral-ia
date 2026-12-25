@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ApiWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_can_register_and_access_me(): void
+    {
+        $response = $this->postJson('/api/v1/register', [
+            'name' => 'Miguel',
+            'email' => 'miguel@example.com',
+            'password' => 'password123',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonStructure(['user' => ['id', 'name', 'email'], 'token']);
+
+        $token = $response->json('token');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('email', 'miguel@example.com');
+    }
+
+    public function test_offers_crud_tracking_and_isolation(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        Sanctum::actingAs($user);
+
+        $created = $this->postJson('/api/v1/offers', [
+            'title' => 'Desarrollador Full Stack',
+            'company' => 'Acme',
+            'description' => 'PHP, Laravel, React y PostgreSQL',
+        ])->assertCreated()
+            ->assertJsonPath('status', 'saved');
+
+        $offerId = $created->json('id');
+
+        $this->patchJson("/api/v1/offers/{$offerId}", [
+            'status' => 'interview',
+            'notes' => 'Entrevista el lunes',
+        ])->assertOk()
+            ->assertJsonPath('status', 'interview')
+            ->assertJsonPath('notes', 'Entrevista el lunes');
+
+        Sanctum::actingAs($otherUser);
+
+        $this->getJson("/api/v1/offers/{$offerId}")->assertForbidden();
+        $this->patchJson("/api/v1/offers/{$offerId}", ['status' => 'rejected'])->assertForbidden();
+        $this->deleteJson("/api/v1/offers/{$offerId}")->assertForbidden();
+
+        Sanctum::actingAs($user);
+        $this->deleteJson("/api/v1/offers/{$offerId}")->assertNoContent();
+    }
+
+    public function test_cv_upload_analysis_and_stats_workflow(): void
+    {
+        Storage::fake('local');
+
+        Http::fake([
+            '*/extract-text' => Http::response([
+                'text' => 'Experiencia en PHP, Laravel, React y Git.',
+                'characters' => 39,
+            ], 200),
+            '*/analyze' => Http::response([
+                'match_percentage' => 75,
+                'detected_skills' => ['PHP', 'Laravel', 'React'],
+                'missing_skills' => ['Docker'],
+                'recommendations' => ['Destaca tu experiencia con contenedores.'],
+                'recommendation_source' => 'rules',
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $pdf = UploadedFile::fake()->create('mi-cv.pdf', 100, 'application/pdf');
+        $cvResponse = $this->post('/api/v1/cvs', ['file' => $pdf], [
+            'Accept' => 'application/json',
+        ])->assertCreated();
+
+        $cvId = $cvResponse->json('id');
+        $cvPath = $cvResponse->json('path');
+        Storage::assertExists($cvPath);
+
+        $offerId = $this->postJson('/api/v1/offers', [
+            'title' => 'Backend Laravel',
+            'description' => 'PHP, Laravel, React y Docker',
+            'status' => 'applied',
+        ])->assertCreated()->json('id');
+
+        $analysisId = $this->postJson('/api/v1/analyses', [
+            'cv_id' => $cvId,
+            'offer_id' => $offerId,
+        ])->assertCreated()
+            ->assertJsonPath('match_percentage', 75)
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('detected_skills', ['PHP', 'Laravel', 'React'])
+            ->assertJsonPath('missing_skills', ['Docker'])
+            ->json('id');
+
+        $this->getJson('/api/v1/stats')
+            ->assertOk()
+            ->assertJsonPath('cvs_count', 1)
+            ->assertJsonPath('offers_count', 1)
+            ->assertJsonPath('analyses_count', 1)
+            ->assertJsonPath('average_match', 75)
+            ->assertJsonPath('offers_by_status.applied', 1);
+
+        $this->deleteJson("/api/v1/analyses/{$analysisId}")->assertNoContent();
+        $this->deleteJson("/api/v1/cvs/{$cvId}")->assertNoContent();
+        Storage::assertMissing($cvPath);
+    }
+}

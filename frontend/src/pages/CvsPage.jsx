@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiGet, apiUpload } from '../api'
+import { apiDelete, apiGet, apiUpload } from '../api'
 
 function CvsPage() {
   const [cvs, setCvs] = useState([])
@@ -40,11 +40,21 @@ function CvsPage() {
     }
   }
 
+  async function handleDelete(id) {
+    setError('')
+    try {
+      await apiDelete(`/cvs/${id}`)
+      setCvs((current) => current.filter((cv) => cv.id !== id))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   return (
-    <main className="offers-page">
+    <main className="offers-page analyses-page">
       <h1>Mis CVs</h1>
 
-      <form className="login-form" onSubmit={handleSubmit}>
+      <form className="login-form analysis-form" onSubmit={handleSubmit}>
         <label>
           CV en PDF (máx. 5 MB)
           <input
@@ -59,7 +69,16 @@ function CvsPage() {
 
       <ul className="offers-list">
         {cvs.map((cv) => (
-          <li key={cv.id}>{cv.original_name}</li>
+          <li key={cv.id} className="analysis-header">
+            <span>{cv.original_name}</span>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => handleDelete(cv.id)}
+            >
+              Eliminar
+            </button>
+          </li>
         ))}
       </ul>
 

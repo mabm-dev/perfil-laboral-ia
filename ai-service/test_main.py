@@ -41,8 +41,54 @@ def test_analyze_detects_matching_and_missing_skills():
     assert data["match_percentage"] == 67
     assert set(data["detected_skills"]) == {"PHP", "Laravel", "React", "PostgreSQL"}
     assert set(data["missing_skills"]) == {"Docker", "Redis"}
-    assert data["recommendation_source"] in {"rules", "local_llm"}
+    assert data["recommendation_source"] in {"rules", "local_llm", "openrouter"}
     assert len(data["recommendations"]) >= 1
+
+
+def test_openrouter_payload_uses_toreto_pattern(monkeypatch):
+    import local_llm
+
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "Anade ejemplos concretos con Docker en tu seccion de proyectos.\nDestaca tus APIs REST creadas con Laravel y PHP."
+                        }
+                    }
+                ]
+            }
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["json"] = json
+        return FakeResponse()
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "deepseek/deepseek-chat-v3-0324:free")
+    monkeypatch.setattr(local_llm.httpx, "post", fake_post)
+
+    response = client.post(
+        "/analyze",
+        json={
+            "cv_text": "Experiencia en PHP y Laravel.",
+            "offer_text": "Buscamos PHP, Laravel y Docker.",
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["recommendation_source"] == "openrouter"
+    assert captured["url"] == "https://openrouter.ai/api/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer test-key"
+    assert captured["json"]["reasoning"] == {"effort": "none"}
+    assert captured["json"]["model"] == "deepseek/deepseek-chat-v3-0324:free"
+    assert len(data["recommendations"]) == 2
 
 
 def test_extract_text_from_pdf():
