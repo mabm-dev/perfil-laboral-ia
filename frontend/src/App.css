@@ -250,3 +250,31 @@
 .tracking-actions .btn-danger {
   background-color: #c0392b;
 }
+
+.tracking-actions {
+  flex-wrap: wrap;
+}
+
+.generated-doc {
+  padding: 0.75rem;
+  border: 1px solid #555;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.generated-doc button {
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid #646cff;
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.generated-text {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.5;
+}

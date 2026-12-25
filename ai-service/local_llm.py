@@ -241,6 +241,87 @@ def get_openrouter_usage(force: bool = False) -> dict:
     return result
 
 
+def _build_document_fallback(
+    doc_type: str,
+    offer_title: str,
+    company: str,
+    detected_skills: list[str],
+) -> str:
+    skills_txt = ", ".join(detected_skills[:5]) if detected_skills else "desarrollo de software"
+    company_txt = f" en {company}" if company else ""
+    if doc_type == "summary":
+        return (
+            f"Perfil orientado a {offer_title or 'el puesto'}, con experiencia en {skills_txt}. "
+            "Enfocado en entregar soluciones practicas, codigo mantenible y mejora continua."
+        )
+    return (
+        f"Hola,\n\nPresento mi candidatura al puesto de {offer_title or 'la oferta'}{company_txt}. "
+        f"Aporto experiencia en {skills_txt} y ganas de contribuir desde el primer dia a los objetivos del equipo.\n\n"
+        "Quedo a vuestra disposicion para ampliar cualquier detalle en una entrevista.\n\nUn saludo."
+    )
+
+
+def generate_career_document(
+    doc_type: str,
+    cv_text: str,
+    offer_text: str,
+    offer_title: str = "",
+    company: str = "",
+    detected_skills: list[str] | None = None,
+) -> tuple[str, str]:
+    """Genera resumen profesional o carta de presentacion con OpenRouter (patron Toreto) o respaldo local."""
+    api_key, base_url, model, effort, provider_sort = get_openrouter_config()
+    if api_key:
+        company_txt = f" en {company}" if company else ""
+        if doc_type == "summary":
+            instruction = (
+                "Redacta en espanol un resumen profesional para CV (maximo 4 lineas, tono profesional y directo, "
+                "sin titulo ni markdown) adaptado a esta oferta."
+            )
+            max_tokens = 250
+        else:
+            instruction = (
+                f"Redacta en espanol una carta de presentacion breve y personalizada para el puesto "
+                f"'{offer_title or 'la oferta'}'{company_txt} (3 parrafos cortos, sin markdown ni marcadores entre corchetes)."
+            )
+            max_tokens = 500
+
+        prompt = (
+            f"{instruction}\n\n"
+            f"CV (extracto): {cv_text[:2000]}\n\n"
+            f"Oferta: {offer_text[:2000]}"
+        )
+        payload: dict = {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.4,
+            "max_tokens": max_tokens,
+        }
+        if effort:
+            payload["reasoning"] = {"effort": effort}
+        if provider_sort:
+            payload["provider"] = {"sort": provider_sort}
+
+        try:
+            response = httpx.post(
+                f"{base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=30.0,
+            )
+            if response.status_code == 200:
+                content = response.json()["choices"][0]["message"]["content"].strip()
+                if content:
+                    return content, "openrouter"
+        except Exception:
+            pass
+
+    return _build_document_fallback(doc_type, offer_title, company, detected_skills or []), "template"
+
+
 def generate_ai_recommendations(
     cv_text: str,
     offer_text: str,

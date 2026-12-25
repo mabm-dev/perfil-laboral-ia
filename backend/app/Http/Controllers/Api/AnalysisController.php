@@ -110,4 +110,39 @@ class AnalysisController extends Controller
 
         return response()->noContent();
     }
+
+    public function generateDocument(Request $request, Analysis $analysis)
+    {
+        abort_if($analysis->user_id !== $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'type' => ['required', 'string', 'in:summary,cover_letter'],
+        ]);
+
+        $analysis->loadMissing(['cv', 'offer']);
+        $baseUrl = rtrim((string) config('services.ai_service.url'), '/');
+
+        try {
+            $response = Http::timeout(35)->post($baseUrl . '/generate-document', [
+                'doc_type' => $validated['type'],
+                'cv_text' => (string) ($analysis->cv->extracted_text ?? ''),
+                'offer_text' => (string) ($analysis->offer->description ?? ''),
+                'offer_title' => (string) ($analysis->offer->title ?? ''),
+                'company' => (string) ($analysis->offer->company ?? ''),
+                'detected_skills' => $analysis->detected_skills ?? [],
+            ]);
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'message' => $response->json('detail') ?? 'No se pudo generar el documento.',
+                ], 502);
+            }
+
+            return response()->json($response->json());
+        } catch (ConnectionException) {
+            return response()->json([
+                'message' => 'No se puede conectar con el servicio de análisis.',
+            ], 502);
+        }
+    }
 }

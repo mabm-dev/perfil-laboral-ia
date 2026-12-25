@@ -150,4 +150,46 @@ class ApiWorkflowTest extends TestCase
             ->assertJsonPath('usage_daily', 0.004)
             ->assertJsonPath('limit_remaining', 4.975);
     }
+
+    public function test_user_can_generate_cover_letter_for_analysis(): void
+    {
+        Http::fake([
+            '*/generate-document' => Http::response([
+                'type' => 'cover_letter',
+                'content' => 'Carta de presentacion de prueba.',
+                'source' => 'openrouter',
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $cv = $user->cvs()->create([
+            'original_name' => 'cv.pdf',
+            'path' => 'cvs/cv.pdf',
+            'extracted_text' => 'Experiencia en PHP y Laravel.',
+        ]);
+
+        $offer = $user->offers()->create([
+            'title' => 'Desarrollador Laravel',
+            'company' => 'Acme',
+            'description' => 'Buscamos Laravel y React.',
+        ]);
+
+        $analysis = $user->analyses()->create([
+            'cv_id' => $cv->id,
+            'offer_id' => $offer->id,
+            'match_percentage' => 80,
+            'detected_skills' => ['Laravel'],
+            'missing_skills' => ['React'],
+            'status' => 'completed',
+        ]);
+
+        $this->postJson("/api/v1/analyses/{$analysis->id}/document", [
+            'type' => 'cover_letter',
+        ])->assertOk()
+            ->assertJsonPath('type', 'cover_letter')
+            ->assertJsonPath('source', 'openrouter')
+            ->assertJsonPath('content', 'Carta de presentacion de prueba.');
+    }
 }

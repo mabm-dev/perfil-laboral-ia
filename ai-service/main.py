@@ -1,11 +1,18 @@
 import os
 from pathlib import Path
 
+from typing import Literal
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from analyzer import analyze_cv_against_offer, extract_text_from_pdf
-from local_llm import check_local_llm_status, generate_ai_recommendations, get_openrouter_usage
+from local_llm import (
+    check_local_llm_status,
+    generate_ai_recommendations,
+    generate_career_document,
+    get_openrouter_usage,
+)
 
 
 def _load_env_file() -> None:
@@ -28,6 +35,15 @@ app = FastAPI(title="PerfilLaboralIA AI Service")
 class AnalyzeRequest(BaseModel):
     cv_text: str
     offer_text: str
+
+
+class GenerateDocumentRequest(BaseModel):
+    doc_type: Literal["summary", "cover_letter"]
+    cv_text: str
+    offer_text: str
+    offer_title: str = ""
+    company: str = ""
+    detected_skills: list[str] = []
 
 
 @app.get("/health")
@@ -105,3 +121,19 @@ async def analyze_pdf(
     result = analyze_cv_against_offer(cv_text, offer_text)
     result["recommendation_source"] = "rules"
     return {"extracted_text": cv_text, **result}
+
+
+@app.post("/generate-document")
+def generate_document(payload: GenerateDocumentRequest):
+    if not payload.offer_text.strip():
+        raise HTTPException(status_code=422, detail="El texto de la oferta es obligatorio.")
+
+    content, source = generate_career_document(
+        doc_type=payload.doc_type,
+        cv_text=payload.cv_text,
+        offer_text=payload.offer_text,
+        offer_title=payload.offer_title,
+        company=payload.company,
+        detected_skills=payload.detected_skills,
+    )
+    return {"type": payload.doc_type, "content": content, "source": source}

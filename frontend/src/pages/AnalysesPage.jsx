@@ -10,6 +10,8 @@ function AnalysesPage() {
   const [offerId, setOfferId] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [generatedDocs, setGeneratedDocs] = useState({})
+  const [generatingKey, setGeneratingKey] = useState(null)
 
   useEffect(() => {
     async function loadData() {
@@ -61,6 +63,34 @@ function AnalysesPage() {
       setAnalyses((current) => current.filter((analysis) => analysis.id !== id))
     } catch (err) {
       setError(err.message)
+    }
+  }
+
+  async function handleGenerateDocument(analysisId, type) {
+    setError('')
+    const key = `${analysisId}-${type}`
+    setGeneratingKey(key)
+    try {
+      const result = await apiPost(`/analyses/${analysisId}/document`, { type })
+      setGeneratedDocs((current) => ({
+        ...current,
+        [analysisId]: {
+          ...current[analysisId],
+          [type]: result,
+        },
+      }))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setGeneratingKey(null)
+    }
+  }
+
+  async function handleCopy(text) {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      setError('No se pudo copiar el texto al portapapeles.')
     }
   }
 
@@ -165,12 +195,62 @@ function AnalysesPage() {
                 <div className="tracking-actions">
                   <button
                     type="button"
+                    disabled={generatingKey === `${analysis.id}-summary`}
+                    onClick={() => handleGenerateDocument(analysis.id, 'summary')}
+                  >
+                    {generatingKey === `${analysis.id}-summary`
+                      ? 'Generando resumen...'
+                      : 'Generar resumen'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={generatingKey === `${analysis.id}-cover_letter`}
+                    onClick={() => handleGenerateDocument(analysis.id, 'cover_letter')}
+                  >
+                    {generatingKey === `${analysis.id}-cover_letter`
+                      ? 'Generando carta...'
+                      : 'Generar carta'}
+                  </button>
+                  <button
+                    type="button"
                     className="btn-danger"
                     onClick={() => handleDelete(analysis.id)}
                   >
                     Eliminar análisis
                   </button>
                 </div>
+
+                {generatedDocs[analysis.id]?.summary && (
+                  <div className="generated-doc">
+                    <div className="analysis-header">
+                      <p className="analysis-subtitle">Resumen profesional</p>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(generatedDocs[analysis.id].summary.content)}
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                    <p className="generated-text">{generatedDocs[analysis.id].summary.content}</p>
+                  </div>
+                )}
+
+                {generatedDocs[analysis.id]?.cover_letter && (
+                  <div className="generated-doc">
+                    <div className="analysis-header">
+                      <p className="analysis-subtitle">Carta de presentación</p>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(generatedDocs[analysis.id].cover_letter.content)}
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                    <p className="generated-text">
+                      {generatedDocs[analysis.id].cover_letter.content}
+                    </p>
+                  </div>
+                )}
               </li>
             )
           })}
