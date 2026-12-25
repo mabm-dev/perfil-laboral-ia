@@ -8,9 +8,9 @@ PerfilLaboralIA es una aplicacion web para ayudar a personas a mejorar su perfil
 - Navegacion comun (`Panel`, `Ofertas`, `CVs`, `Analisis`, `Salir`).
 - Subida, listado y borrado de CVs en PDF.
 - Gestion de ofertas y candidaturas con estado (`Guardada`, `Postulada`, `Entrevista`, `Oferta recibida`, `Descartada`), notas, busqueda local y filtros por estado.
-- Buscador legal de ofertas publicas con **Arbeitnow API** (sin clave ni scraping, cache de 10 minutos, atribucion y enlace al original).
-- Analisis de compatibilidad CV-oferta usando **FastAPI + pypdf** y catalogo local de habilidades (con respaldo por palabras clave).
-- Recomendaciones y generador de **resumen profesional** y **carta de presentacion** guardados en base de datos, con prioridad automatica:
+- Buscador legal de ofertas publicas con **Arbeitnow** y **Remotive** (sin clave ni scraping, cache de 10 minutos, atribucion y enlace al original).
+- Analisis de compatibilidad CV-oferta usando **FastAPI + pypdf**, barra de progreso visual, etiqueta de fuente y catalogo local de habilidades (con respaldo por palabras clave).
+- Recomendaciones y generador de **resumen profesional** y **carta de presentacion** guardados en base de datos, con copiado y descarga en `.txt`, usando prioridad automatica:
   1. **OpenRouter** (`deepseek/deepseek-v4.1-flash-1017`, `reasoning: none`, `provider.sort: price`).
   2. **LLM local** (**LM Studio** u **Ollama**) en `127.0.0.1` / `localhost`.
   3. **Reglas y plantillas locales** (100% gratis, sin conexion).
@@ -43,7 +43,7 @@ perfil-laboral-ia/
 
 - `POST /register`, `POST /login`, `GET /me`
 - `GET /stats`, `GET /ai-usage`
-- `GET /job-search?q=...` (Arbeitnow)
+- `GET /job-search?q=...&source=all|arbeitnow|remotive` (Arbeitnow + Remotive)
 - `GET|POST /offers`, `GET|PUT|PATCH|DELETE /offers/{id}`
 - `GET|POST /cvs`, `GET|DELETE /cvs/{id}`
 - `GET|POST /analyses`, `GET|DELETE /analyses/{id}`, `POST /analyses/{id}/document`
