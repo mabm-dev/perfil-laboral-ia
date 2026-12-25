@@ -86,6 +86,7 @@ class AnalysisController extends Controller
             'detected_skills' => $result['detected_skills'] ?? [],
             'missing_skills' => $result['missing_skills'] ?? [],
             'recommendations' => is_array($recommendations) ? implode("\n", $recommendations) : (string) $recommendations,
+            'recommendation_source' => $result['recommendation_source'] ?? 'rules',
             'status' => 'completed',
         ]);
 

@@ -2,6 +2,18 @@ import { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
 import { apiDelete, apiGet, apiPost } from '../api'
 
+const SOURCE_LABELS = {
+  openrouter: 'OpenRouter DeepSeek',
+  local_llm: 'LLM local',
+  rules: 'Reglas locales',
+}
+
+function getMatchTier(percentage) {
+  if (percentage >= 75) return 'high'
+  if (percentage >= 50) return 'medium'
+  return 'low'
+}
+
 function AnalysesPage() {
   const [cvs, setCvs] = useState([])
   const [offers, setOffers] = useState([])
@@ -11,6 +23,7 @@ function AnalysesPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [generatingKey, setGeneratingKey] = useState(null)
+  const [copiedKey, setCopiedKey] = useState(null)
 
   useEffect(() => {
     async function loadData() {
@@ -84,12 +97,28 @@ function AnalysesPage() {
     }
   }
 
-  async function handleCopy(text) {
+  async function handleCopy(text, key) {
     try {
       await navigator.clipboard.writeText(text)
+      setCopiedKey(key)
+      setTimeout(() => {
+        setCopiedKey((current) => (current === key ? null : current))
+      }, 2000)
     } catch {
       setError('No se pudo copiar el texto al portapapeles.')
     }
+  }
+
+  function handleDownload(text, filename) {
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -139,9 +168,20 @@ function AnalysesPage() {
         ) : (
           <ul className="offers-list">
             {analyses.map((analysis) => {
+              const percentage = analysis.match_percentage ?? 0
+              const tier = getMatchTier(percentage)
               const tips = analysis.recommendations
                 ? analysis.recommendations.split('\n').filter(Boolean)
                 : []
+              const sourceLabel =
+                SOURCE_LABELS[analysis.recommendation_source] ??
+                (analysis.recommendation_source ? analysis.recommendation_source : null)
+              const summaryKey = `${analysis.id}-summary-copy`
+              const letterKey = `${analysis.id}-letter-copy`
+              const safeTitle = (analysis.offer?.title ?? 'oferta')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '')
 
               return (
                 <li key={analysis.id} className="card analysis-card">
@@ -149,9 +189,19 @@ function AnalysesPage() {
                     <div>
                       <strong>{analysis.offer?.title ?? 'Oferta'}</strong>
                       {analysis.offer?.company && <span> — {analysis.offer.company}</span>}
-                      <p className="analysis-meta">CV: {analysis.cv?.original_name ?? 'PDF'}</p>
+                      <p className="analysis-meta">
+                        CV: {analysis.cv?.original_name ?? 'PDF'}
+                        {sourceLabel ? ` · Recomendaciones: ${sourceLabel}` : ''}
+                      </p>
                     </div>
-                    <span className="match-badge">{analysis.match_percentage ?? 0}%</span>
+                    <span className={`match-badge match-${tier}`}>{percentage}%</span>
+                  </div>
+
+                  <div className="progress-track" aria-label={`Compatibilidad ${percentage}%`}>
+                    <div
+                      className={`progress-fill match-${tier}`}
+                      style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
+                    />
                   </div>
 
                   <div>
@@ -227,12 +277,25 @@ function AnalysesPage() {
                     <div className="generated-doc">
                       <div className="analysis-header">
                         <p className="analysis-subtitle">Resumen profesional</p>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(analysis.summary_text)}
-                        >
-                          Copiar
-                        </button>
+                        <div className="tracking-actions">
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(analysis.summary_text, summaryKey)}
+                          >
+                            {copiedKey === summaryKey ? '¡Copiado!' : 'Copiar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownload(
+                                analysis.summary_text,
+                                `resumen-${safeTitle || analysis.id}.txt`
+                              )
+                            }
+                          >
+                            Descargar .txt
+                          </button>
+                        </div>
                       </div>
                       <p className="generated-text">{analysis.summary_text}</p>
                     </div>
@@ -242,12 +305,25 @@ function AnalysesPage() {
                     <div className="generated-doc">
                       <div className="analysis-header">
                         <p className="analysis-subtitle">Carta de presentación</p>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(analysis.cover_letter_text)}
-                        >
-                          Copiar
-                        </button>
+                        <div className="tracking-actions">
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(analysis.cover_letter_text, letterKey)}
+                          >
+                            {copiedKey === letterKey ? '¡Copiado!' : 'Copiar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownload(
+                                analysis.cover_letter_text,
+                                `carta-${safeTitle || analysis.id}.txt`
+                              )
+                            }
+                          >
+                            Descargar .txt
+                          </button>
+                        </div>
                       </div>
                       <p className="generated-text">{analysis.cover_letter_text}</p>
                     </div>

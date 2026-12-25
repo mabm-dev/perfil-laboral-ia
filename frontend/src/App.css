@@ -245,6 +245,32 @@
   color: white;
 }
 
+.match-high {
+  background-color: #16a34a;
+}
+
+.match-medium {
+  background-color: #d97706;
+}
+
+.match-low {
+  background-color: #dc2626;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background-color: rgba(128, 128, 128, 0.25);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
 .analysis-meta {
   margin: 0.25rem 0 0;
   opacity: 0.8;
