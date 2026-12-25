@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
-import { apiDelete, apiGet, apiPost } from '../api'
+import { apiDelete, apiDownload, apiGet, apiPost } from '../api'
 
 const SOURCE_LABELS = {
   openrouter: 'OpenRouter DeepSeek',
@@ -143,6 +143,15 @@ function AnalysesPage() {
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
+  }
+
+  async function handleDownloadPdf(analysisId, type, filename) {
+    setError('')
+    try {
+      await apiDownload(`/analyses/${analysisId}/document/${type}/pdf`, filename)
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   return (
@@ -370,6 +379,18 @@ function AnalysesPage() {
                           >
                             Descargar .txt
                           </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadPdf(
+                                analysis.id,
+                                'summary',
+                                `resumen-${safeTitle || analysis.id}.pdf`
+                              )
+                            }
+                          >
+                            Descargar PDF
+                          </button>
                         </div>
                       </div>
                       <p className="generated-text">{analysis.summary_text}</p>
@@ -398,6 +419,18 @@ function AnalysesPage() {
                           >
                             Descargar .txt
                           </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadPdf(
+                                analysis.id,
+                                'cover_letter',
+                                `carta-${safeTitle || analysis.id}.pdf`
+                              )
+                            }
+                          >
+                            Descargar PDF
+                          </button>
                         </div>
                       </div>
                       <p className="generated-text">{analysis.cover_letter_text}</p>
@@ -425,6 +458,18 @@ function AnalysesPage() {
                             }
                           >
                             Descargar .txt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownloadPdf(
+                                analysis.id,
+                                'interview_prep',
+                                `entrevista-${safeTitle || analysis.id}.pdf`
+                              )
+                            }
+                          >
+                            Descargar PDF
                           </button>
                         </div>
                       </div>

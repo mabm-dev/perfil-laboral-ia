@@ -23,4 +23,5 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->post('/analyses/compare', [AnalysisController::class, 'compare']);
     Route::middleware('auth:sanctum')->apiResource('analyses', AnalysisController::class)->except(['update']);
     Route::middleware('auth:sanctum')->post('/analyses/{analysis}/document', [AnalysisController::class, 'generateDocument']);
+    Route::middleware('auth:sanctum')->get('/analyses/{analysis}/document/{type}/pdf', [AnalysisController::class, 'exportDocumentPdf']);
 });

@@ -234,4 +234,58 @@ class AnalysisController extends Controller
             'ranking' => $ranking,
         ]);
     }
+
+    public function exportDocumentPdf(Request $request, Analysis $analysis, string $type)
+    {
+        abort_if($analysis->user_id !== $request->user()->id, 403);
+
+        $map = [
+            'summary' => ['field' => 'summary_text', 'title' => 'Resumen profesional', 'prefix' => 'resumen'],
+            'cover_letter' => ['field' => 'cover_letter_text', 'title' => 'Carta de presentación', 'prefix' => 'carta'],
+            'interview_prep' => ['field' => 'interview_prep_text', 'title' => 'Preguntas de entrevista', 'prefix' => 'entrevista'],
+        ];
+
+        abort_unless(array_key_exists($type, $map), 404);
+
+        $meta = $map[$type];
+        $content = (string) ($analysis->{$meta['field']} ?? '');
+        if ($content === '') {
+            return response()->json([
+                'message' => 'Genera primero este documento antes de exportarlo a PDF.',
+            ], 422);
+        }
+
+        $analysis->loadMissing('offer');
+        $offerTitle = (string) ($analysis->offer->title ?? 'Oferta');
+        $company = (string) ($analysis->offer->company ?? '');
+        $subtitle = $company !== '' ? "{$offerTitle} — {$company}" : $offerTitle;
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower($offerTitle)), '-');
+        $filename = "{$meta['prefix']}-" . ($slug !== '' ? $slug : $analysis->id) . '.pdf';
+
+        $baseUrl = rtrim((string) config('services.ai_service.url'), '/');
+
+        try {
+            $response = Http::timeout(20)->post($baseUrl . '/export-pdf', [
+                'title' => $meta['title'],
+                'subtitle' => $subtitle,
+                'content' => $content,
+                'filename' => $filename,
+            ]);
+
+            if (! $response->successful()) {
+                return response()->json([
+                    'message' => 'No se pudo generar el archivo PDF.',
+                ], 502);
+            }
+
+            return response($response->body(), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            ]);
+        } catch (ConnectionException) {
+            return response()->json([
+                'message' => 'No se puede conectar con el servicio de análisis.',
+            ], 502);
+        }
+    }
 }

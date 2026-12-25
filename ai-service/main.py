@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
+from fpdf import FPDF
 from pydantic import BaseModel
 
 from analyzer import analyze_cv_against_offer, extract_text_from_pdf
@@ -46,6 +48,13 @@ class GenerateDocumentRequest(BaseModel):
     company: str = ""
     detected_skills: list[str] = []
     missing_skills: list[str] = []
+
+
+class ExportPdfRequest(BaseModel):
+    title: str
+    subtitle: str = ""
+    content: str
+    filename: str = "documento.pdf"
 
 
 @app.get("/health")
@@ -143,3 +152,42 @@ def generate_document(payload: GenerateDocumentRequest):
         missing_skills=payload.missing_skills,
     )
     return {"type": payload.doc_type, "content": content, "source": source}
+
+
+def _safe_pdf_text(text: str) -> str:
+    return text.encode("latin-1", "replace").decode("latin-1")
+
+
+@app.post("/export-pdf")
+def export_pdf(payload: ExportPdfRequest):
+    if not payload.content.strip():
+        raise HTTPException(status_code=422, detail="El contenido del documento esta vacio.")
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.multi_cell(0, 9, _safe_pdf_text(payload.title))
+
+    if payload.subtitle.strip():
+        pdf.ln(1)
+        pdf.set_font("Helvetica", "I", 11)
+        pdf.multi_cell(0, 7, _safe_pdf_text(payload.subtitle))
+
+    pdf.ln(4)
+    pdf.set_font("Helvetica", size=11)
+    for paragraph in payload.content.splitlines():
+        if paragraph.strip():
+            pdf.multi_cell(0, 6.5, _safe_pdf_text(paragraph))
+        else:
+            pdf.ln(3)
+
+    safe_name = payload.filename if payload.filename.lower().endswith(".pdf") else f"{payload.filename}.pdf"
+    pdf_bytes = bytes(pdf.output())
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )

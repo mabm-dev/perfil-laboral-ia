@@ -58,3 +58,39 @@ export function apiUpload(path, formData) {
     body: formData,
   })
 }
+
+export async function apiDownload(path, filename) {
+  const headers = {}
+  const token = localStorage.getItem('token')
+  if (token) {
+    headers.Authorization = 'Bearer ' + token
+  }
+
+  let response
+  try {
+    response = await fetch(API_URL + path, { headers })
+  } catch {
+    throw new Error('No se puede conectar con el servidor')
+  }
+
+  if (!response.ok) {
+    let message = 'Error al descargar el archivo'
+    try {
+      const data = await response.json()
+      if (data.message) message = data.message
+    } catch {
+      // Respuesta no JSON
+    }
+    throw new Error(message)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}

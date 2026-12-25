@@ -191,3 +191,18 @@ def test_generate_interview_prep_fallback_without_key(monkeypatch):
     assert data["type"] == "interview_prep"
     assert data["source"] == "template"
     assert "Docker" in data["content"]
+
+
+def test_export_pdf_returns_valid_pdf():
+    response = client.post(
+        "/export-pdf",
+        json={
+            "title": "Carta de presentación",
+            "subtitle": "Backend Laravel — Acme",
+            "content": "Hola,\n\nAporto experiencia en PHP, Laravel y React.\n\nUn saludo.",
+            "filename": "carta-backend.pdf",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
