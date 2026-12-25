@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import Navbar from '../components/Navbar'
 import { apiGet } from '../api'
 
 const STATUS_LABELS = {
@@ -41,77 +42,67 @@ function DashboardPage() {
     loadDashboard()
   }, [navigate])
 
-  function handleLogout() {
-    localStorage.removeItem('token')
-    navigate('/')
-  }
-
   return (
-    <main className="offers-page analyses-page dashboard-page">
-      <h1>Mi panel</h1>
-      {user && <p>Hola, {user.name}</p>}
+    <>
+      <Navbar />
+      <main className="page-container">
+        <div className="page-header">
+          <h1>Mi panel</h1>
+          {user && <p className="muted">Hola, {user.name}</p>}
+        </div>
 
-      {stats && (
-        <section className="metrics-grid">
-          <div className="metric-card">
-            <span className="metric-value">{stats.cvs_count}</span>
-            <span className="metric-label">CVs subidos</span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-value">{stats.offers_count}</span>
-            <span className="metric-label">Ofertas guardadas</span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-value">{stats.analyses_count}</span>
-            <span className="metric-label">Análisis</span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-value">
-              {stats.average_match !== null ? `${stats.average_match}%` : '—'}
-            </span>
-            <span className="metric-label">Media compatibilidad</span>
-          </div>
-        </section>
-      )}
-
-      {aiUsage && aiUsage.available && (
-        <section className="status-summary">
-          <p className="analysis-subtitle">
-            Consumo DeepSeek ({aiUsage.model ?? 'OpenRouter'})
-          </p>
-          <div className="skills-row">
-            <span className="status-pill">Hoy: {formatUsd(aiUsage.usage_daily)}</span>
-            <span className="status-pill">Total clave: {formatUsd(aiUsage.usage_total)}</span>
-            {aiUsage.limit_remaining !== null && (
-              <span className="status-pill">Restante: {formatUsd(aiUsage.limit_remaining)}</span>
-            )}
-          </div>
-        </section>
-      )}
-
-      {stats && (
-        <section className="status-summary">
-          <p className="analysis-subtitle">Estado de tus candidaturas</p>
-          <div className="skills-row">
-            {Object.entries(STATUS_LABELS).map(([key, label]) => (
-              <span key={key} className="status-pill">
-                {label}: {stats.offers_by_status?.[key] ?? 0}
+        {stats && (
+          <section className="metrics-grid">
+            <div className="metric-card">
+              <span className="metric-value">{stats.cvs_count}</span>
+              <span className="metric-label">CVs subidos</span>
+            </div>
+            <div className="metric-card">
+              <span className="metric-value">{stats.offers_count}</span>
+              <span className="metric-label">Ofertas guardadas</span>
+            </div>
+            <div className="metric-card">
+              <span className="metric-value">{stats.analyses_count}</span>
+              <span className="metric-label">Análisis</span>
+            </div>
+            <div className="metric-card">
+              <span className="metric-value">
+                {stats.average_match !== null ? `${stats.average_match}%` : '—'}
               </span>
-            ))}
-          </div>
-        </section>
-      )}
+              <span className="metric-label">Media compatibilidad</span>
+            </div>
+          </section>
+        )}
 
-      <nav className="dashboard-links">
-        <Link to="/ofertas">Mis ofertas</Link>
-        <Link to="/cvs">Mis CVs</Link>
-        <Link to="/analisis">Mis análisis</Link>
-      </nav>
+        {aiUsage && aiUsage.available && (
+          <section className="card">
+            <p className="analysis-subtitle">
+              Consumo DeepSeek ({aiUsage.model ?? 'OpenRouter'})
+            </p>
+            <div className="skills-row">
+              <span className="status-pill">Hoy: {formatUsd(aiUsage.usage_daily)}</span>
+              <span className="status-pill">Total clave: {formatUsd(aiUsage.usage_total)}</span>
+              {aiUsage.limit_remaining !== null && (
+                <span className="status-pill">Restante: {formatUsd(aiUsage.limit_remaining)}</span>
+              )}
+            </div>
+          </section>
+        )}
 
-      <button type="button" onClick={handleLogout}>
-        Cerrar sesión
-      </button>
-    </main>
+        {stats && (
+          <section className="card">
+            <p className="analysis-subtitle">Estado de tus candidaturas</p>
+            <div className="skills-row">
+              {Object.entries(STATUS_LABELS).map(([key, label]) => (
+                <span key={key} className={`status-pill status-${key}`}>
+                  {label}: {stats.offers_by_status?.[key] ?? 0}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </>
   )
 }
 

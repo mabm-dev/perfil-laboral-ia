@@ -138,7 +138,16 @@ class AnalysisController extends Controller
                 ], 502);
             }
 
-            return response()->json($response->json());
+            $data = $response->json();
+            $content = (string) ($data['content'] ?? '');
+
+            if ($validated['type'] === 'summary') {
+                $analysis->update(['summary_text' => $content]);
+            } else {
+                $analysis->update(['cover_letter_text' => $content]);
+            }
+
+            return response()->json($data);
         } catch (ConnectionException) {
             return response()->json([
                 'message' => 'No se puede conectar con el servicio de análisis.',

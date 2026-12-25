@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import Navbar from '../components/Navbar'
 import TextField from '../components/TextField'
 import { apiDelete, apiGet, apiPatch, apiPost } from '../api'
 
@@ -18,6 +18,14 @@ function OffersPage() {
   const [description, setDescription] = useState('')
   const [error, setError] = useState('')
   const [savingId, setSavingId] = useState(null)
+
+  const [searchText, setSearchText] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+
+  const [externalQuery, setExternalQuery] = useState('')
+  const [externalResults, setExternalResults] = useState([])
+  const [searchingExternal, setSearchingExternal] = useState(false)
+  const [importingId, setImportingId] = useState(null)
 
   useEffect(() => {
     async function loadOffers() {
@@ -78,91 +86,223 @@ function OffersPage() {
     }
   }
 
+  async function handleExternalSearch(event) {
+    event.preventDefault()
+    setError('')
+    setSearchingExternal(true)
+    try {
+      const q = encodeURIComponent(externalQuery.trim())
+      const data = await apiGet(`/job-search?q=${q}`)
+      setExternalResults(data.results ?? [])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSearchingExternal(false)
+    }
+  }
+
+  async function handleImportJob(job) {
+    setError('')
+    setImportingId(job.id)
+    try {
+      const notes = job.url ? `Fuente: ${job.source} — ${job.url}` : `Fuente: ${job.source}`
+      const saved = await apiPost('/offers', {
+        title: job.title,
+        company: job.company || null,
+        description: job.description || job.title,
+        status: 'saved',
+        notes,
+      })
+      setOffers((current) => [saved, ...current])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setImportingId(null)
+    }
+  }
+
+  const filteredOffers = offers.filter((offer) => {
+    const matchesStatus = statusFilter === 'all' || (offer.status ?? 'saved') === statusFilter
+    const needle = searchText.trim().toLowerCase()
+    const matchesText =
+      needle === '' ||
+      `${offer.title} ${offer.company ?? ''} ${offer.notes ?? ''}`.toLowerCase().includes(needle)
+    return matchesStatus && matchesText
+  })
+
   return (
-    <main className="offers-page analyses-page">
-      <h1>Mis ofertas y candidaturas</h1>
+    <>
+      <Navbar />
+      <main className="page-container">
+        <div className="page-header">
+          <h1>Mis ofertas y candidaturas</h1>
+          <p className="muted">Guarda ofertas manualmente o importa desde la API pública de Arbeitnow.</p>
+        </div>
 
-      <form className="login-form analysis-form" onSubmit={handleSubmit}>
-        <TextField label="Puesto" type="text" value={title} onChange={setTitle} />
-        <TextField
-          label="Empresa (opcional)"
-          type="text"
-          value={company}
-          onChange={setCompany}
-          required={false}
-        />
-        <label>
-          Texto de la oferta
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={5}
-            required
+        <section className="card form-stack">
+          <p className="analysis-subtitle">Buscar ofertas públicas (Arbeitnow)</p>
+          <form className="inline-form" onSubmit={handleExternalSearch}>
+            <input
+              type="text"
+              value={externalQuery}
+              onChange={(e) => setExternalQuery(e.target.value)}
+              placeholder="Ej. Laravel, React, Python, Remote..."
+            />
+            <button type="submit" disabled={searchingExternal}>
+              {searchingExternal ? 'Buscando...' : 'Buscar'}
+            </button>
+          </form>
+
+          {externalResults.length > 0 && (
+            <ul className="offers-list">
+              {externalResults.map((job) => (
+                <li key={job.id} className="external-job-item">
+                  <div className="analysis-header">
+                    <div>
+                      <strong>{job.title}</strong>
+                      {job.company && <span> — {job.company}</span>}
+                      <p className="analysis-meta">
+                        {job.location || 'Sin ubicación'}
+                        {job.remote ? ' · Remoto' : ''} · Fuente: {job.source}
+                      </p>
+                    </div>
+                    <div className="tracking-actions">
+                      {job.url && (
+                        <a
+                          href={job.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="link-button"
+                        >
+                          Ver original
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        disabled={importingId === job.id}
+                        onClick={() => handleImportJob(job)}
+                      >
+                        {importingId === job.id ? 'Importando...' : 'Guardar'}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <form className="card form-stack" onSubmit={handleSubmit}>
+          <p className="analysis-subtitle">Añadir oferta manualmente</p>
+          <TextField label="Puesto" type="text" value={title} onChange={setTitle} />
+          <TextField
+            label="Empresa (opcional)"
+            type="text"
+            value={company}
+            onChange={setCompany}
+            required={false}
           />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit">Guardar oferta</button>
-      </form>
+          <label>
+            Texto de la oferta
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={5}
+              required
+            />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button type="submit">Guardar oferta</button>
+        </form>
 
-      <ul className="offers-list">
-        {offers.map((offer) => (
-          <li key={offer.id} className="analysis-card">
-            <div className="analysis-header">
-              <div>
-                <strong>{offer.title}</strong>
-                {offer.company && <span> — {offer.company}</span>}
+        <section className="card filter-bar">
+          <input
+            type="text"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Filtrar por puesto, empresa o nota..."
+          />
+          <div className="skills-row">
+            <button
+              type="button"
+              className={statusFilter === 'all' ? 'chip chip-active' : 'chip'}
+              onClick={() => setStatusFilter('all')}
+            >
+              Todas ({offers.length})
+            </button>
+            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={statusFilter === value ? 'chip chip-active' : 'chip'}
+                onClick={() => setStatusFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <ul className="offers-list">
+          {filteredOffers.map((offer) => (
+            <li key={offer.id} className="card analysis-card">
+              <div className="analysis-header">
+                <div>
+                  <strong>{offer.title}</strong>
+                  {offer.company && <span> — {offer.company}</span>}
+                </div>
+                <span className={`status-pill status-${offer.status ?? 'saved'}`}>
+                  {STATUS_LABELS[offer.status] ?? 'Guardada'}
+                </span>
               </div>
-              <span className="status-pill">{STATUS_LABELS[offer.status] ?? 'Guardada'}</span>
-            </div>
 
-            <div className="tracking-controls">
-              <label>
-                Estado
-                <select
-                  value={offer.status ?? 'saved'}
-                  onChange={(e) => updateLocalOffer(offer.id, { status: e.target.value })}
-                >
-                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="tracking-controls">
+                <label>
+                  Estado
+                  <select
+                    value={offer.status ?? 'saved'}
+                    onChange={(e) => updateLocalOffer(offer.id, { status: e.target.value })}
+                  >
+                    {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              <label>
-                Notas de seguimiento
-                <textarea
-                  rows={2}
-                  value={offer.notes ?? ''}
-                  onChange={(e) => updateLocalOffer(offer.id, { notes: e.target.value })}
-                  placeholder="Fecha de envío, contacto, próximos pasos..."
-                />
-              </label>
+                <label>
+                  Notas de seguimiento
+                  <textarea
+                    rows={2}
+                    value={offer.notes ?? ''}
+                    onChange={(e) => updateLocalOffer(offer.id, { notes: e.target.value })}
+                    placeholder="Fecha de envío, contacto, próximos pasos..."
+                  />
+                </label>
 
-              <div className="tracking-actions">
-                <button
-                  type="button"
-                  onClick={() => handleSaveTracking(offer)}
-                  disabled={savingId === offer.id}
-                >
-                  {savingId === offer.id ? 'Guardando...' : 'Guardar seguimiento'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-danger"
-                  onClick={() => handleDelete(offer.id)}
-                >
-                  Eliminar
-                </button>
+                <div className="tracking-actions">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveTracking(offer)}
+                    disabled={savingId === offer.id}
+                  >
+                    {savingId === offer.id ? 'Guardando...' : 'Guardar seguimiento'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    onClick={() => handleDelete(offer.id)}
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      <Link to="/dashboard">Volver al panel</Link>
-    </main>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </>
   )
 }
 

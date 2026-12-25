@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['user_id', 'cv_id', 'offer_id', 'match_percentage', 'detected_skills', 'missing_skills', 'recommendations', 'status'])]
+#[Fillable(['user_id', 'cv_id', 'offer_id', 'match_percentage', 'detected_skills', 'missing_skills', 'recommendations', 'summary_text', 'cover_letter_text', 'status'])]
 class Analysis extends Model
 {
     protected function casts(): array

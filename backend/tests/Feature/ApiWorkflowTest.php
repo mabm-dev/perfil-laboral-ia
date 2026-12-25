@@ -191,5 +191,48 @@ class ApiWorkflowTest extends TestCase
             ->assertJsonPath('type', 'cover_letter')
             ->assertJsonPath('source', 'openrouter')
             ->assertJsonPath('content', 'Carta de presentacion de prueba.');
+
+        $this->assertDatabaseHas('analyses', [
+            'id' => $analysis->id,
+            'cover_letter_text' => 'Carta de presentacion de prueba.',
+        ]);
+    }
+
+    public function test_job_search_returns_filtered_arbeitnow_results(): void
+    {
+        Http::fake([
+            'https://www.arbeitnow.com/*' => Http::response([
+                'data' => [
+                    [
+                        'slug' => 'laravel-dev',
+                        'title' => 'Senior Laravel Developer',
+                        'company_name' => 'EuroTech',
+                        'description' => '<p>PHP, Laravel y React en remoto.</p>',
+                        'location' => 'Remote',
+                        'remote' => true,
+                        'url' => 'https://www.arbeitnow.com/jobs/laravel-dev',
+                    ],
+                    [
+                        'slug' => 'java-dev',
+                        'title' => 'Java Architect',
+                        'company_name' => 'BankCorp',
+                        'description' => '<p>Spring Boot en oficina.</p>',
+                        'location' => 'Berlin',
+                        'remote' => false,
+                        'url' => 'https://www.arbeitnow.com/jobs/java-dev',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/job-search?q=laravel')
+            ->assertOk()
+            ->assertJsonPath('source', 'Arbeitnow')
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.title', 'Senior Laravel Developer')
+            ->assertJsonPath('results.0.company', 'EuroTech');
     }
 }
