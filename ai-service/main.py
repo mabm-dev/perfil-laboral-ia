@@ -38,12 +38,13 @@ class AnalyzeRequest(BaseModel):
 
 
 class GenerateDocumentRequest(BaseModel):
-    doc_type: Literal["summary", "cover_letter"]
+    doc_type: Literal["summary", "cover_letter", "interview_prep"]
     cv_text: str
     offer_text: str
     offer_title: str = ""
     company: str = ""
     detected_skills: list[str] = []
+    missing_skills: list[str] = []
 
 
 @app.get("/health")
@@ -135,5 +136,6 @@ def generate_document(payload: GenerateDocumentRequest):
         offer_title=payload.offer_title,
         company=payload.company,
         detected_skills=payload.detected_skills,
+        missing_skills=payload.missing_skills,
     )
     return {"type": payload.doc_type, "content": content, "source": source}

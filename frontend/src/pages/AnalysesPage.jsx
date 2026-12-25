@@ -84,7 +84,12 @@ function AnalysesPage() {
     setGeneratingKey(key)
     try {
       const result = await apiPost(`/analyses/${analysisId}/document`, { type })
-      const field = type === 'summary' ? 'summary_text' : 'cover_letter_text'
+      const field =
+        type === 'summary'
+          ? 'summary_text'
+          : type === 'interview_prep'
+            ? 'interview_prep_text'
+            : 'cover_letter_text'
       setAnalyses((current) =>
         current.map((analysis) =>
           analysis.id === analysisId ? { ...analysis, [field]: result.content } : analysis
@@ -178,6 +183,7 @@ function AnalysesPage() {
                 (analysis.recommendation_source ? analysis.recommendation_source : null)
               const summaryKey = `${analysis.id}-summary-copy`
               const letterKey = `${analysis.id}-letter-copy`
+              const interviewKey = `${analysis.id}-interview-copy`
               const safeTitle = (analysis.offer?.title ?? 'oferta')
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, '-')
@@ -266,6 +272,15 @@ function AnalysesPage() {
                     </button>
                     <button
                       type="button"
+                      disabled={generatingKey === `${analysis.id}-interview_prep`}
+                      onClick={() => handleGenerateDocument(analysis.id, 'interview_prep')}
+                    >
+                      {generatingKey === `${analysis.id}-interview_prep`
+                        ? 'Preparando...'
+                        : 'Preparar entrevista'}
+                    </button>
+                    <button
+                      type="button"
                       className="btn-danger"
                       onClick={() => handleDelete(analysis.id)}
                     >
@@ -326,6 +341,34 @@ function AnalysesPage() {
                         </div>
                       </div>
                       <p className="generated-text">{analysis.cover_letter_text}</p>
+                    </div>
+                  )}
+
+                  {analysis.interview_prep_text && (
+                    <div className="generated-doc">
+                      <div className="analysis-header">
+                        <p className="analysis-subtitle">Preguntas de entrevista</p>
+                        <div className="tracking-actions">
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(analysis.interview_prep_text, interviewKey)}
+                          >
+                            {copiedKey === interviewKey ? '¡Copiado!' : 'Copiar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDownload(
+                                analysis.interview_prep_text,
+                                `entrevista-${safeTitle || analysis.id}.txt`
+                              )
+                            }
+                          >
+                            Descargar .txt
+                          </button>
+                        </div>
+                      </div>
+                      <p className="generated-text">{analysis.interview_prep_text}</p>
                     </div>
                   )}
                 </li>

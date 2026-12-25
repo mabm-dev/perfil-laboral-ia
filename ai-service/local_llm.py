@@ -246,14 +246,29 @@ def _build_document_fallback(
     offer_title: str,
     company: str,
     detected_skills: list[str],
+    missing_skills: list[str] | None = None,
 ) -> str:
     skills_txt = ", ".join(detected_skills[:5]) if detected_skills else "desarrollo de software"
+    missing_txt = ", ".join((missing_skills or [])[:4])
     company_txt = f" en {company}" if company else ""
     if doc_type == "summary":
         return (
             f"Perfil orientado a {offer_title or 'el puesto'}, con experiencia en {skills_txt}. "
             "Enfocado en entregar soluciones practicas, codigo mantenible y mejora continua."
         )
+    if doc_type == "interview_prep":
+        questions = [
+            f"1. Cuentanos un proyecto reciente donde hayas aplicado {skills_txt}. Que reto tecnico resolviste?",
+            f"2. Por que te interesa el puesto de {offer_title or 'esta oferta'}{company_txt}?",
+            "3. Como organizas tus pruebas y validas que un cambio no rompa funcionalidades existentes?",
+            "4. Describe un fallo complejo en produccion o desarrollo y como lo diagnosticaste.",
+            "5. Como priorizas tareas cuando coinciden entregas urgentes con deuda tecnica?",
+        ]
+        if missing_txt:
+            questions.append(
+                f"6. La oferta menciona {missing_txt}: cual es tu experiencia actual o como te pondrias al dia rapido?"
+            )
+        return "\n\n".join(questions)
     return (
         f"Hola,\n\nPresento mi candidatura al puesto de {offer_title or 'la oferta'}{company_txt}. "
         f"Aporto experiencia en {skills_txt} y ganas de contribuir desde el primer dia a los objetivos del equipo.\n\n"
@@ -268,8 +283,9 @@ def generate_career_document(
     offer_title: str = "",
     company: str = "",
     detected_skills: list[str] | None = None,
+    missing_skills: list[str] | None = None,
 ) -> tuple[str, str]:
-    """Genera resumen profesional o carta de presentacion con OpenRouter (patron Toreto) o respaldo local."""
+    """Genera resumen profesional, carta o preguntas de entrevista con OpenRouter o respaldo local."""
     api_key, base_url, model, effort, provider_sort = get_openrouter_config()
     if api_key:
         company_txt = f" en {company}" if company else ""
@@ -279,6 +295,15 @@ def generate_career_document(
                 "sin titulo ni markdown) adaptado a esta oferta."
             )
             max_tokens = 250
+        elif doc_type == "interview_prep":
+            missing_txt = ", ".join(missing_skills or []) or "ninguna detectada"
+            instruction = (
+                f"Actua como entrevistador tecnico para el puesto '{offer_title or 'la oferta'}'{company_txt}. "
+                "Escribe en espanol exactamente 6 preguntas probables de entrevista (tecnicas y de comportamiento) "
+                "numeradas del 1 al 6, centradas en los requisitos de la oferta y en estos huecos del CV: "
+                f"{missing_txt}. Tras cada pregunta anade una pista breve de 1 linea sobre como responderla. Sin markdown."
+            )
+            max_tokens = 650
         else:
             instruction = (
                 f"Redacta en espanol una carta de presentacion breve y personalizada para el puesto "
@@ -319,7 +344,16 @@ def generate_career_document(
         except Exception:
             pass
 
-    return _build_document_fallback(doc_type, offer_title, company, detected_skills or []), "template"
+    return (
+        _build_document_fallback(
+            doc_type,
+            offer_title,
+            company,
+            detected_skills or [],
+            missing_skills or [],
+        ),
+        "template",
+    )
 
 
 def generate_ai_recommendations(

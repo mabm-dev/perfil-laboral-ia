@@ -170,3 +170,24 @@ def test_generate_document_fallback_without_key(monkeypatch):
     assert data["source"] == "template"
     assert "Backend PHP" in data["content"]
     assert "Acme" in data["content"]
+
+
+def test_generate_interview_prep_fallback_without_key(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    response = client.post(
+        "/generate-document",
+        json={
+            "doc_type": "interview_prep",
+            "cv_text": "Experiencia en PHP y Laravel.",
+            "offer_text": "Buscamos PHP, Laravel y Docker.",
+            "offer_title": "Backend PHP",
+            "company": "Acme",
+            "detected_skills": ["PHP", "Laravel"],
+            "missing_skills": ["Docker"],
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["type"] == "interview_prep"
+    assert data["source"] == "template"
+    assert "Docker" in data["content"]

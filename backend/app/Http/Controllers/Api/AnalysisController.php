@@ -117,7 +117,7 @@ class AnalysisController extends Controller
         abort_if($analysis->user_id !== $request->user()->id, 403);
 
         $validated = $request->validate([
-            'type' => ['required', 'string', 'in:summary,cover_letter'],
+            'type' => ['required', 'string', 'in:summary,cover_letter,interview_prep'],
         ]);
 
         $analysis->loadMissing(['cv', 'offer']);
@@ -131,6 +131,7 @@ class AnalysisController extends Controller
                 'offer_title' => (string) ($analysis->offer->title ?? ''),
                 'company' => (string) ($analysis->offer->company ?? ''),
                 'detected_skills' => $analysis->detected_skills ?? [],
+                'missing_skills' => $analysis->missing_skills ?? [],
             ]);
 
             if (! $response->successful()) {
@@ -144,6 +145,8 @@ class AnalysisController extends Controller
 
             if ($validated['type'] === 'summary') {
                 $analysis->update(['summary_text' => $content]);
+            } elseif ($validated['type'] === 'interview_prep') {
+                $analysis->update(['interview_prep_text' => $content]);
             } else {
                 $analysis->update(['cover_letter_text' => $content]);
             }
