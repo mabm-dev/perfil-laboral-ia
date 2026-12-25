@@ -158,4 +158,80 @@ class AnalysisController extends Controller
             ], 502);
         }
     }
+
+    public function compare(Request $request)
+    {
+        $validated = $request->validate([
+            'offer_id' => ['required', 'integer', 'exists:offers,id'],
+        ]);
+
+        $offer = Offer::findOrFail($validated['offer_id']);
+        abort_if($offer->user_id !== $request->user()->id, 403);
+
+        $cvs = $request->user()->cvs()->latest()->get();
+        if ($cvs->isEmpty()) {
+            return response()->json([
+                'message' => 'Sube al menos un CV para comparar.',
+            ], 422);
+        }
+
+        $baseUrl = rtrim((string) config('services.ai_service.url'), '/');
+        $ranking = [];
+
+        try {
+            foreach ($cvs as $cv) {
+                if (! $cv->extracted_text) {
+                    if (! Storage::exists($cv->path)) {
+                        continue;
+                    }
+
+                    $extractResponse = Http::timeout(20)
+                        ->attach('file', Storage::get($cv->path), $cv->original_name ?: 'cv.pdf')
+                        ->post($baseUrl . '/extract-text');
+
+                    if (! $extractResponse->successful()) {
+                        continue;
+                    }
+
+                    $cv->update([
+                        'extracted_text' => (string) $extractResponse->json('text', ''),
+                    ]);
+                }
+
+                $analyzeResponse = Http::timeout(20)->post($baseUrl . '/analyze', [
+                    'cv_text' => (string) $cv->extracted_text,
+                    'offer_text' => $offer->title . "\n" . $offer->description,
+                    'use_ai' => false,
+                ]);
+
+                if (! $analyzeResponse->successful()) {
+                    continue;
+                }
+
+                $result = $analyzeResponse->json();
+                $ranking[] = [
+                    'cv_id' => $cv->id,
+                    'original_name' => $cv->original_name,
+                    'match_percentage' => (int) ($result['match_percentage'] ?? 0),
+                    'detected_skills' => $result['detected_skills'] ?? [],
+                    'missing_skills' => $result['missing_skills'] ?? [],
+                ];
+            }
+        } catch (ConnectionException) {
+            return response()->json([
+                'message' => 'No se puede conectar con el servicio de análisis.',
+            ], 502);
+        }
+
+        usort($ranking, fn (array $a, array $b) => $b['match_percentage'] <=> $a['match_percentage']);
+
+        return response()->json([
+            'offer' => [
+                'id' => $offer->id,
+                'title' => $offer->title,
+                'company' => $offer->company,
+            ],
+            'ranking' => $ranking,
+        ]);
+    }
 }

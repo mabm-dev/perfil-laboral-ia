@@ -247,4 +247,36 @@ class ApiWorkflowTest extends TestCase
             ->assertJsonPath('results.0.title', 'Senior Laravel Developer')
             ->assertJsonPath('results.1.source', 'Remotive');
     }
+
+    public function test_compare_cvs_ranks_best_match_first(): void
+    {
+        Http::fakeSequence('*/analyze')
+            ->push(['match_percentage' => 40, 'detected_skills' => ['PHP'], 'missing_skills' => ['Laravel', 'React']])
+            ->push(['match_percentage' => 90, 'detected_skills' => ['PHP', 'Laravel', 'React'], 'missing_skills' => []]);
+
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $user->cvs()->create([
+            'original_name' => 'cv_basico.pdf',
+            'path' => 'cvs/basico.pdf',
+            'extracted_text' => 'Solo PHP.',
+        ]);
+        $user->cvs()->create([
+            'original_name' => 'cv_completo.pdf',
+            'path' => 'cvs/completo.pdf',
+            'extracted_text' => 'PHP, Laravel y React.',
+        ]);
+
+        $offer = $user->offers()->create([
+            'title' => 'Full Stack',
+            'description' => 'PHP, Laravel y React.',
+        ]);
+
+        $this->postJson('/api/v1/analyses/compare', ['offer_id' => $offer->id])
+            ->assertOk()
+            ->assertJsonCount(2, 'ranking')
+            ->assertJsonPath('ranking.0.match_percentage', 90)
+            ->assertJsonPath('ranking.1.match_percentage', 40);
+    }
 }

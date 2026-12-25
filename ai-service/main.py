@@ -35,6 +35,7 @@ app = FastAPI(title="PerfilLaboralIA AI Service")
 class AnalyzeRequest(BaseModel):
     cv_text: str
     offer_text: str
+    use_ai: bool = True
 
 
 class GenerateDocumentRequest(BaseModel):
@@ -86,16 +87,19 @@ def analyze(payload: AnalyzeRequest):
 
     result = analyze_cv_against_offer(payload.cv_text, payload.offer_text)
 
-    ai_tips, source = generate_ai_recommendations(
-        cv_text=payload.cv_text,
-        offer_text=payload.offer_text,
-        match_percentage=result["match_percentage"],
-        detected_skills=result["detected_skills"],
-        missing_skills=result["missing_skills"],
-    )
-    if ai_tips and source:
-        result["recommendations"] = ai_tips
-        result["recommendation_source"] = source
+    if payload.use_ai:
+        ai_tips, source = generate_ai_recommendations(
+            cv_text=payload.cv_text,
+            offer_text=payload.offer_text,
+            match_percentage=result["match_percentage"],
+            detected_skills=result["detected_skills"],
+            missing_skills=result["missing_skills"],
+        )
+        if ai_tips and source:
+            result["recommendations"] = ai_tips
+            result["recommendation_source"] = source
+        else:
+            result["recommendation_source"] = "rules"
     else:
         result["recommendation_source"] = "rules"
 

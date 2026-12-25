@@ -24,6 +24,8 @@ function AnalysesPage() {
   const [error, setError] = useState('')
   const [generatingKey, setGeneratingKey] = useState(null)
   const [copiedKey, setCopiedKey] = useState(null)
+  const [comparing, setComparing] = useState(false)
+  const [comparison, setComparison] = useState(null)
 
   useEffect(() => {
     async function loadData() {
@@ -114,6 +116,23 @@ function AnalysesPage() {
     }
   }
 
+  async function handleCompareCvs() {
+    setError('')
+    if (!offerId) {
+      setError('Selecciona una oferta para comparar tus CVs.')
+      return
+    }
+    setComparing(true)
+    try {
+      const data = await apiPost('/analyses/compare', { offer_id: Number(offerId) })
+      setComparison(data)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setComparing(false)
+    }
+  }
+
   function handleDownload(text, filename) {
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -163,10 +182,51 @@ function AnalysesPage() {
 
           {error && <p className="error">{error}</p>}
 
-          <button type="submit" disabled={loading}>
-            {loading ? 'Analizando...' : 'Analizar compatibilidad'}
-          </button>
+          <div className="tracking-actions">
+            <button type="submit" disabled={loading}>
+              {loading ? 'Analizando...' : 'Analizar compatibilidad'}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={comparing || cvs.length === 0}
+              onClick={handleCompareCvs}
+            >
+              {comparing ? 'Comparando...' : `Comparar mis CVs (${cvs.length})`}
+            </button>
+          </div>
         </form>
+
+        {comparison && (
+          <section className="card form-stack">
+            <p className="analysis-subtitle">
+              Ranking de CVs para {comparison.offer?.title}
+            </p>
+            <ul className="offers-list">
+              {(comparison.ranking ?? []).map((item, idx) => {
+                const tier = getMatchTier(item.match_percentage ?? 0)
+                return (
+                  <li key={item.cv_id} className="external-job-item">
+                    <div className="analysis-header">
+                      <div>
+                        <strong>
+                          #{idx + 1} {item.original_name}
+                        </strong>
+                        <p className="analysis-meta">
+                          Coinciden: {(item.detected_skills ?? []).length} · Faltan:{' '}
+                          {(item.missing_skills ?? []).length}
+                        </p>
+                      </div>
+                      <span className={`match-badge match-${tier}`}>
+                        {item.match_percentage ?? 0}%
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
 
         {analyses.length === 0 ? (
           <p className="muted">Todavía no tienes análisis guardados.</p>

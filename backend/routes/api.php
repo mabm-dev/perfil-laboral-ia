@@ -20,6 +20,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->get('/job-search', [JobSearchController::class, 'index']);
     Route::middleware('auth:sanctum')->apiResource('offers', OfferController::class);
     Route::middleware('auth:sanctum')->apiResource('cvs', CvController::class)->except(['update']);    
+    Route::middleware('auth:sanctum')->post('/analyses/compare', [AnalysisController::class, 'compare']);
     Route::middleware('auth:sanctum')->apiResource('analyses', AnalysisController::class)->except(['update']);
     Route::middleware('auth:sanctum')->post('/analyses/{analysis}/document', [AnalysisController::class, 'generateDocument']);
 });
