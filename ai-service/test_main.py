@@ -71,7 +71,7 @@ def test_openrouter_payload_uses_toreto_pattern(monkeypatch):
         return FakeResponse()
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.setenv("OPENROUTER_MODEL", "deepseek/deepseek-chat-v3-0324:free")
+    monkeypatch.setenv("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017")
     monkeypatch.setattr(local_llm.httpx, "post", fake_post)
 
     response = client.post(
@@ -87,7 +87,8 @@ def test_openrouter_payload_uses_toreto_pattern(monkeypatch):
     assert captured["url"] == "https://openrouter.ai/api/v1/chat/completions"
     assert captured["headers"]["Authorization"] == "Bearer test-key"
     assert captured["json"]["reasoning"] == {"effort": "none"}
-    assert captured["json"]["model"] == "deepseek/deepseek-chat-v3-0324:free"
+    assert captured["json"]["provider"] == {"sort": "price"}
+    assert captured["json"]["model"] == "deepseek/deepseek-v4.1-flash-1017"
     assert len(data["recommendations"]) == 2
 
 

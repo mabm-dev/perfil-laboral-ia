@@ -3,7 +3,7 @@ from urllib.parse import urlparse
 import httpx
 
 DEFAULT_OPENROUTER_URL = "https://openrouter.ai/api/v1"
-DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324:free"
+DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1017"
 DEFAULT_LOCAL_URLS = (
     "http://127.0.0.1:1234/v1",   # LM Studio local
     "http://127.0.0.1:11434/v1",  # Ollama local
@@ -24,7 +24,8 @@ def get_openrouter_config() -> tuple[str, str, str, str]:
     base_url = (os.getenv("OPENROUTER_BASE_URL", DEFAULT_OPENROUTER_URL).strip() or DEFAULT_OPENROUTER_URL).rstrip("/")
     model = os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip() or DEFAULT_OPENROUTER_MODEL
     effort = os.getenv("OPENROUTER_REASONING_EFFORT", "none").strip() or "none"
-    return api_key, base_url, model, effort
+    provider_sort = os.getenv("OPENROUTER_PROVIDER_SORT", "price").strip()
+    return api_key, base_url, model, effort, provider_sort
 
 
 def get_local_llm_config() -> tuple[str | None, str | None]:
@@ -40,7 +41,7 @@ def get_local_llm_config() -> tuple[str | None, str | None]:
 
 def check_local_llm_status() -> dict:
     """Comprueba estado de OpenRouter (sin exponer la clave) y de un LLM local."""
-    api_key, or_url, or_model, _ = get_openrouter_config()
+    api_key, or_url, or_model, _, _ = get_openrouter_config()
     configured_url, configured_model = get_local_llm_config()
     candidates = [configured_url] if configured_url else list(DEFAULT_LOCAL_URLS)
 
@@ -109,7 +110,7 @@ def generate_openrouter_recommendations(
     missing_skills: list[str],
 ) -> list[str] | None:
     """Genera recomendaciones con OpenRouter usando el mismo patron que Toreto."""
-    api_key, base_url, model, effort = get_openrouter_config()
+    api_key, base_url, model, effort, provider_sort = get_openrouter_config()
     if not api_key:
         return None
 
@@ -122,6 +123,8 @@ def generate_openrouter_recommendations(
     }
     if effort:
         payload["reasoning"] = {"effort": effort}
+    if provider_sort:
+        payload["provider"] = {"sort": provider_sort}
 
     try:
         response = httpx.post(
