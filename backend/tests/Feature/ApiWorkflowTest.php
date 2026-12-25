@@ -198,7 +198,7 @@ class ApiWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_job_search_returns_filtered_arbeitnow_results(): void
+    public function test_job_search_returns_filtered_arbeitnow_and_remotive_results(): void
     {
         Http::fake([
             'https://www.arbeitnow.com/*' => Http::response([
@@ -223,6 +223,18 @@ class ApiWorkflowTest extends TestCase
                     ],
                 ],
             ], 200),
+            'https://remotive.com/*' => Http::response([
+                'jobs' => [
+                    [
+                        'id' => 42,
+                        'title' => 'Remote Laravel Engineer',
+                        'company_name' => 'RemoteLabs',
+                        'description' => '<p>Laravel API y Vue.</p>',
+                        'candidate_required_location' => 'Europe',
+                        'url' => 'https://remotive.com/remote-jobs/42',
+                    ],
+                ],
+            ], 200),
         ]);
 
         $user = User::factory()->create();
@@ -230,9 +242,9 @@ class ApiWorkflowTest extends TestCase
 
         $this->getJson('/api/v1/job-search?q=laravel')
             ->assertOk()
-            ->assertJsonPath('source', 'Arbeitnow')
-            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('source', 'Arbeitnow + Remotive')
+            ->assertJsonCount(2, 'results')
             ->assertJsonPath('results.0.title', 'Senior Laravel Developer')
-            ->assertJsonPath('results.0.company', 'EuroTech');
+            ->assertJsonPath('results.1.source', 'Remotive');
     }
 }

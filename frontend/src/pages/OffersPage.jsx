@@ -23,6 +23,7 @@ function OffersPage() {
   const [statusFilter, setStatusFilter] = useState('all')
 
   const [externalQuery, setExternalQuery] = useState('')
+  const [externalSource, setExternalSource] = useState('all')
   const [externalResults, setExternalResults] = useState([])
   const [searchingExternal, setSearchingExternal] = useState(false)
   const [importingId, setImportingId] = useState(null)
@@ -92,7 +93,7 @@ function OffersPage() {
     setSearchingExternal(true)
     try {
       const q = encodeURIComponent(externalQuery.trim())
-      const data = await apiGet(`/job-search?q=${q}`)
+      const data = await apiGet(`/job-search?q=${q}&source=${externalSource}`)
       setExternalResults(data.results ?? [])
     } catch (err) {
       setError(err.message)
@@ -140,7 +141,7 @@ function OffersPage() {
         </div>
 
         <section className="card form-stack">
-          <p className="analysis-subtitle">Buscar ofertas públicas (Arbeitnow)</p>
+          <p className="analysis-subtitle">Buscar ofertas públicas (Arbeitnow + Remotive)</p>
           <form className="inline-form" onSubmit={handleExternalSearch}>
             <input
               type="text"
@@ -148,6 +149,15 @@ function OffersPage() {
               onChange={(e) => setExternalQuery(e.target.value)}
               placeholder="Ej. Laravel, React, Python, Remote..."
             />
+            <select
+              value={externalSource}
+              onChange={(e) => setExternalSource(e.target.value)}
+              aria-label="Fuente de ofertas"
+            >
+              <option value="all">Todas</option>
+              <option value="arbeitnow">Arbeitnow</option>
+              <option value="remotive">Remotive</option>
+            </select>
             <button type="submit" disabled={searchingExternal}>
               {searchingExternal ? 'Buscando...' : 'Buscar'}
             </button>
