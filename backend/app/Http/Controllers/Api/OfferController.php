@@ -24,9 +24,13 @@ class OfferController extends Controller
             'description' => ['required', 'string'],
             'status' => ['nullable', 'string', Rule::in(self::VALID_STATUSES)],
             'notes' => ['nullable', 'string'],
+            'applied_at' => ['nullable', 'date'],
         ]);
 
         $validated['status'] = $validated['status'] ?? 'saved';
+        if ($validated['status'] === 'applied' && empty($validated['applied_at'])) {
+            $validated['applied_at'] = now()->toDateString();
+        }
 
         $offer = $request->user()->offers()->create($validated);
 
@@ -50,7 +54,12 @@ class OfferController extends Controller
             'description' => ['sometimes', 'required', 'string'],
             'status' => ['sometimes', 'required', 'string', Rule::in(self::VALID_STATUSES)],
             'notes' => ['sometimes', 'nullable', 'string'],
+            'applied_at' => ['sometimes', 'nullable', 'date'],
         ]);
+
+        if (($validated['status'] ?? null) === 'applied' && empty($validated['applied_at']) && ! $offer->applied_at) {
+            $validated['applied_at'] = now()->toDateString();
+        }
 
         $offer->update($validated);
 

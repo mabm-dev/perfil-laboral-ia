@@ -11,6 +11,15 @@ const STATUS_LABELS = {
   rejected: 'Descartada',
 }
 
+function getDaysSince(dateStr) {
+  if (!dateStr) return null
+  const parsed = new Date(`${dateStr}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return null
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return Math.max(0, Math.floor((today - parsed) / 86400000))
+}
+
 function OffersPage() {
   const [offers, setOffers] = useState([])
   const [title, setTitle] = useState('')
@@ -68,6 +77,7 @@ function OffersPage() {
       const updated = await apiPatch(`/offers/${offer.id}`, {
         status: offer.status ?? 'saved',
         notes: offer.notes ?? '',
+        applied_at: offer.applied_at || null,
       })
       updateLocalOffer(offer.id, updated)
     } catch (err) {
@@ -254,62 +264,87 @@ function OffersPage() {
         </section>
 
         <ul className="offers-list">
-          {filteredOffers.map((offer) => (
-            <li key={offer.id} className="card analysis-card">
-              <div className="analysis-header">
-                <div>
-                  <strong>{offer.title}</strong>
-                  {offer.company && <span> — {offer.company}</span>}
+          {filteredOffers.map((offer) => {
+            const daysSince = getDaysSince(offer.applied_at)
+            const needsFollowUp = (offer.status ?? 'saved') === 'applied' && daysSince !== null && daysSince >= 7
+
+            return (
+              <li key={offer.id} className="card analysis-card">
+                <div className="analysis-header">
+                  <div>
+                    <strong>{offer.title}</strong>
+                    {offer.company && <span> — {offer.company}</span>}
+                    {offer.applied_at && (
+                      <p className="analysis-meta">
+                        Postulada el {offer.applied_at}
+                        {daysSince !== null ? ` (hace ${daysSince} ${daysSince === 1 ? 'día' : 'días'})` : ''}
+                      </p>
+                    )}
+                  </div>
+                  <div className="skills-row">
+                    {needsFollowUp && (
+                      <span className="status-pill status-interview">Sin respuesta ({daysSince}d)</span>
+                    )}
+                    <span className={`status-pill status-${offer.status ?? 'saved'}`}>
+                      {STATUS_LABELS[offer.status] ?? 'Guardada'}
+                    </span>
+                  </div>
                 </div>
-                <span className={`status-pill status-${offer.status ?? 'saved'}`}>
-                  {STATUS_LABELS[offer.status] ?? 'Guardada'}
-                </span>
-              </div>
 
-              <div className="tracking-controls">
-                <label>
-                  Estado
-                  <select
-                    value={offer.status ?? 'saved'}
-                    onChange={(e) => updateLocalOffer(offer.id, { status: e.target.value })}
-                  >
-                    {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="tracking-controls">
+                  <label>
+                    Estado
+                    <select
+                      value={offer.status ?? 'saved'}
+                      onChange={(e) => updateLocalOffer(offer.id, { status: e.target.value })}
+                    >
+                      {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-                <label>
-                  Notas de seguimiento
-                  <textarea
-                    rows={2}
-                    value={offer.notes ?? ''}
-                    onChange={(e) => updateLocalOffer(offer.id, { notes: e.target.value })}
-                    placeholder="Fecha de envío, contacto, próximos pasos..."
-                  />
-                </label>
+                  <label>
+                    Fecha de postulación
+                    <input
+                      type="date"
+                      value={offer.applied_at ?? ''}
+                      onChange={(e) => updateLocalOffer(offer.id, { applied_at: e.target.value })}
+                    />
+                  </label>
 
-                <div className="tracking-actions">
-                  <button
-                    type="button"
-                    onClick={() => handleSaveTracking(offer)}
-                    disabled={savingId === offer.id}
-                  >
-                    {savingId === offer.id ? 'Guardando...' : 'Guardar seguimiento'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-danger"
-                    onClick={() => handleDelete(offer.id)}
-                  >
-                    Eliminar
-                  </button>
+                  <label>
+                    Notas de seguimiento
+                    <textarea
+                      rows={2}
+                      value={offer.notes ?? ''}
+                      onChange={(e) => updateLocalOffer(offer.id, { notes: e.target.value })}
+                      placeholder="Fecha de envío, contacto, próximos pasos..."
+                    />
+                  </label>
+
+                  <div className="tracking-actions">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveTracking(offer)}
+                      disabled={savingId === offer.id}
+                    >
+                      {savingId === offer.id ? 'Guardando...' : 'Guardar seguimiento'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      onClick={() => handleDelete(offer.id)}
+                    >
+                      Eliminar
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       </main>
     </>
