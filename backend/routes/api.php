@@ -15,6 +15,7 @@ Route::prefix('v1')->group(function () {
             return $request->user(); 
         });   
     Route::middleware('auth:sanctum')->get('/stats', [StatsController::class, 'show']);
+    Route::middleware('auth:sanctum')->get('/ai-usage', [StatsController::class, 'aiUsage']);
     Route::middleware('auth:sanctum')->apiResource('offers', OfferController::class);
     Route::middleware('auth:sanctum')->apiResource('cvs', CvController::class)->except(['update']);    
     Route::middleware('auth:sanctum')->apiResource('analyses', AnalysisController::class)->except(['update']);

@@ -124,4 +124,30 @@ class ApiWorkflowTest extends TestCase
         $this->deleteJson("/api/v1/cvs/{$cvId}")->assertNoContent();
         Storage::assertMissing($cvPath);
     }
+
+    public function test_ai_usage_endpoint_returns_openrouter_spend(): void
+    {
+        Http::fake([
+            '*/llm-usage' => Http::response([
+                'available' => true,
+                'model' => 'deepseek/deepseek-v4.1-flash-1017',
+                'usage_total' => 0.025,
+                'usage_daily' => 0.004,
+                'limit' => 5.0,
+                'limit_remaining' => 4.975,
+                'error' => null,
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/ai-usage')
+            ->assertOk()
+            ->assertJsonPath('available', true)
+            ->assertJsonPath('model', 'deepseek/deepseek-v4.1-flash-1017')
+            ->assertJsonPath('usage_total', 0.025)
+            ->assertJsonPath('usage_daily', 0.004)
+            ->assertJsonPath('limit_remaining', 4.975);
+    }
 }

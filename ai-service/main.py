@@ -5,7 +5,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from analyzer import analyze_cv_against_offer, extract_text_from_pdf
-from local_llm import check_local_llm_status, generate_ai_recommendations
+from local_llm import check_local_llm_status, generate_ai_recommendations, get_openrouter_usage
 
 
 def _load_env_file() -> None:
@@ -38,6 +38,11 @@ def health():
 @app.get("/llm-status")
 def llm_status():
     return check_local_llm_status()
+
+
+@app.get("/llm-usage")
+def llm_usage():
+    return get_openrouter_usage()
 
 
 @app.post("/extract-text")

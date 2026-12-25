@@ -1,4 +1,5 @@
 import os
+import time
 from urllib.parse import urlparse
 import httpx
 
@@ -10,6 +11,8 @@ DEFAULT_LOCAL_URLS = (
 )
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_USAGE_CACHE: dict = {"at": None, "data": None}
+_USAGE_CACHE_SECONDS = 60.0
 
 
 def _is_local_url(url: str) -> bool:
@@ -185,6 +188,57 @@ def generate_local_recommendations(
         return _parse_tips(content)
     except Exception:
         return None
+
+
+def get_openrouter_usage(force: bool = False) -> dict:
+    """Consulta el gasto de la clave en OpenRouter (mismo patron GET /key que Toreto)."""
+    api_key, base_url, model, _, _ = get_openrouter_config()
+    if not api_key:
+        return {
+            "available": False,
+            "model": None,
+            "usage_total": None,
+            "usage_daily": None,
+            "limit": None,
+            "limit_remaining": None,
+            "error": None,
+        }
+
+    now = time.monotonic()
+    if not force and _USAGE_CACHE["at"] is not None and (now - _USAGE_CACHE["at"]) < _USAGE_CACHE_SECONDS:
+        return _USAGE_CACHE["data"]
+
+    try:
+        response = httpx.get(
+            f"{base_url}/key",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=5.0,
+        )
+        response.raise_for_status()
+        payload = response.json().get("data", {})
+        result = {
+            "available": True,
+            "model": model,
+            "usage_total": float(payload.get("usage") or 0.0),
+            "usage_daily": None if payload.get("usage_daily") is None else float(payload["usage_daily"]),
+            "limit": None if payload.get("limit") is None else float(payload["limit"]),
+            "limit_remaining": None if payload.get("limit_remaining") is None else float(payload["limit_remaining"]),
+            "error": None,
+        }
+    except Exception:
+        result = {
+            "available": False,
+            "model": model,
+            "usage_total": None,
+            "usage_daily": None,
+            "limit": None,
+            "limit_remaining": None,
+            "error": "No se pudo consultar el gasto en OpenRouter.",
+        }
+
+    _USAGE_CACHE["at"] = now
+    _USAGE_CACHE["data"] = result
+    return result
 
 
 def generate_ai_recommendations(

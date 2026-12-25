@@ -10,20 +10,28 @@ const STATUS_LABELS = {
   rejected: 'Descartadas',
 }
 
+function formatUsd(value) {
+  if (value === null || value === undefined) return '—'
+  return `$${Number(value).toFixed(4)}`
+}
+
 function DashboardPage() {
   const navigate = useNavigate()
   const [user, setUser] = useState(null)
   const [stats, setStats] = useState(null)
+  const [aiUsage, setAiUsage] = useState(null)
 
   useEffect(() => {
     async function loadDashboard() {
       try {
-        const [userData, statsData] = await Promise.all([
+        const [userData, statsData, usageData] = await Promise.all([
           apiGet('/me'),
           apiGet('/stats'),
+          apiGet('/ai-usage').catch(() => null),
         ])
         setUser(userData)
         setStats(statsData)
+        setAiUsage(usageData)
       } catch {
         localStorage.removeItem('token')
         navigate('/')
@@ -62,6 +70,21 @@ function DashboardPage() {
               {stats.average_match !== null ? `${stats.average_match}%` : '—'}
             </span>
             <span className="metric-label">Media compatibilidad</span>
+          </div>
+        </section>
+      )}
+
+      {aiUsage && aiUsage.available && (
+        <section className="status-summary">
+          <p className="analysis-subtitle">
+            Consumo DeepSeek ({aiUsage.model ?? 'OpenRouter'})
+          </p>
+          <div className="skills-row">
+            <span className="status-pill">Hoy: {formatUsd(aiUsage.usage_daily)}</span>
+            <span className="status-pill">Total clave: {formatUsd(aiUsage.usage_total)}</span>
+            {aiUsage.limit_remaining !== null && (
+              <span className="status-pill">Restante: {formatUsd(aiUsage.limit_remaining)}</span>
+            )}
           </div>
         </section>
       )}

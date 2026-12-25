@@ -30,6 +30,38 @@ def test_llm_status_returns_structure():
     assert isinstance(data["models"], list)
 
 
+def test_llm_usage_returns_expected_fields(monkeypatch):
+    import local_llm
+
+    local_llm._USAGE_CACHE["at"] = None
+    local_llm._USAGE_CACHE["data"] = None
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "data": {
+                    "usage": 0.0123,
+                    "usage_daily": 0.0012,
+                    "limit": 5.0,
+                    "limit_remaining": 4.9877,
+                }
+            }
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(local_llm.httpx, "get", lambda *args, **kwargs: FakeResponse())
+
+    response = client.get("/llm-usage")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["available"] is True
+    assert data["usage_total"] == 0.0123
+    assert data["usage_daily"] == 0.0012
+    assert data["limit_remaining"] == 4.9877
+
+
 def test_analyze_detects_matching_and_missing_skills():
     payload = {
         "cv_text": "Desarrollador web con experiencia en PHP, Laravel, React, PostgreSQL y Git.",
