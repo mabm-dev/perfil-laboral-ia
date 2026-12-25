@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['user_id', 'title', 'company', 'description'])]
+#[Fillable(['user_id', 'title', 'company', 'description', 'status', 'notes'])]
 class Offer extends Model
 {
    public function user()

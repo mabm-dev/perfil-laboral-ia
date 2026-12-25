@@ -38,6 +38,20 @@ export function apiPost(path, body) {
   })
 }
 
+export function apiPatch(path, body) {
+  return request(path, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function apiDelete(path) {
+  return request(path, {
+    method: 'DELETE',
+  })
+}
+
 export function apiUpload(path, formData) {
   return request(path, {
     method: 'POST',

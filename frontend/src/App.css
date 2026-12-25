@@ -168,3 +168,85 @@
   border: none;
   padding: 0;
 }
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.metric-card {
+  padding: 0.9rem;
+  border: 1px solid #444;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.metric-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.metric-label {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.status-pill {
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #646cff;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.dashboard-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.tracking-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.tracking-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.tracking-controls select,
+.tracking-controls textarea {
+  padding: 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #555;
+  font-size: 0.95rem;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+}
+
+.tracking-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.tracking-actions button {
+  padding: 0.45rem 0.8rem;
+  border-radius: 6px;
+  border: none;
+  background-color: #646cff;
+  color: white;
+  cursor: pointer;
+}
+
+.tracking-actions .btn-danger {
+  background-color: #c0392b;
+}

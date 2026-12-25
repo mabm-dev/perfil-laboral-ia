@@ -5,6 +5,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Api\AnalysisController;
 use App\Http\Controllers\Api\OfferController;
 use App\Http\Controllers\Api\CvController;
+use App\Http\Controllers\Api\StatsController;
 
 Route::prefix('v1')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
@@ -13,6 +14,7 @@ Route::prefix('v1')->group(function () {
         function (Request $request) {
             return $request->user(); 
         });   
+    Route::middleware('auth:sanctum')->get('/stats', [StatsController::class, 'show']);
     Route::middleware('auth:sanctum')->apiResource('offers', OfferController::class);
     Route::middleware('auth:sanctum')->apiResource('cvs', CvController::class)->except(['update']);    
     Route::middleware('auth:sanctum')->apiResource('analyses', AnalysisController::class)->except(['update']);

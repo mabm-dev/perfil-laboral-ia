@@ -22,6 +22,14 @@ def test_health():
     assert response.json() == {"status": "ok"}
 
 
+def test_llm_status_returns_structure():
+    response = client.get("/llm-status")
+    assert response.status_code == 200
+    data = response.json()
+    assert "available" in data
+    assert isinstance(data["models"], list)
+
+
 def test_analyze_detects_matching_and_missing_skills():
     payload = {
         "cv_text": "Desarrollador web con experiencia en PHP, Laravel, React, PostgreSQL y Git.",
@@ -33,6 +41,7 @@ def test_analyze_detects_matching_and_missing_skills():
     assert data["match_percentage"] == 67
     assert set(data["detected_skills"]) == {"PHP", "Laravel", "React", "PostgreSQL"}
     assert set(data["missing_skills"]) == {"Docker", "Redis"}
+    assert data["recommendation_source"] in {"rules", "local_llm"}
     assert len(data["recommendations"]) >= 1
 
 
