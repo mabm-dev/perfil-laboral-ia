@@ -31,9 +31,10 @@ function DashboardPage() {
             {user && <p>Hola, {user.name} 👋</p>}
 
             <section>
-                <p>Aquí verás tus candidaturas, tu CV y tus análisis de compativilidad</p>
+                <p>Aquí verás tus candidaturas, tu CV y tus análisis de compatibilidad</p>
                 <Link to="/ofertas">Mis ofertas</Link>
                 <Link to="/cvs">Mis CVs</Link>
+                <Link to="/analisis">Mis análisis</Link>
             </section>
 
             <button type="button" onClick={handleLogout}>Cerrar sesión</button>

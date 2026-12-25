@@ -44,7 +44,7 @@ class OfferController extends Controller
             'description' => ['required', 'string'],
         ]);
 
-        $offer->uodate($validated);
+        $offer->update($validated);
 
         return  $offer;
     }

@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Analysis;
+use App\Models\Cv;
+use App\Models\Offer;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+
+class AnalysisController extends Controller
+{
+    public function index(Request $request)
+    {
+        return $request->user()
+            ->analyses()
+            ->with(['cv:id,original_name', 'offer:id,title,company'])
+            ->latest()
+            ->get();
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'cv_id' => ['required', 'integer', 'exists:cvs,id'],
+            'offer_id' => ['required', 'integer', 'exists:offers,id'],
+        ]);
+
+        $cv = Cv::findOrFail($validated['cv_id']);
+        $offer = Offer::findOrFail($validated['offer_id']);
+
+        abort_if($cv->user_id !== $request->user()->id, 403);
+        abort_if($offer->user_id !== $request->user()->id, 403);
+
+        $baseUrl = rtrim((string) config('services.ai_service.url'), '/');
+
+        try {
+            if (! $cv->extracted_text) {
+                if (! Storage::exists($cv->path)) {
+                    return response()->json([
+                        'message' => 'No se encontró el archivo PDF del CV en el servidor.',
+                    ], 404);
+                }
+
+                $extractResponse = Http::timeout(20)
+                    ->attach('file', Storage::get($cv->path), $cv->original_name ?: 'cv.pdf')
+                    ->post($baseUrl . '/extract-text');
+
+                if (! $extractResponse->successful()) {
+                    return response()->json([
+                        'message' => $extractResponse->json('detail') ?? 'No se pudo extraer el texto del PDF.',
+                    ], 502);
+                }
+
+                $cv->update([
+                    'extracted_text' => (string) $extractResponse->json('text', ''),
+                ]);
+            }
+
+            $analyzeResponse = Http::timeout(20)->post($baseUrl . '/analyze', [
+                'cv_text' => (string) $cv->extracted_text,
+                'offer_text' => $offer->title . "\n" . $offer->description,
+            ]);
+
+            if (! $analyzeResponse->successful()) {
+                return response()->json([
+                    'message' => $analyzeResponse->json('detail') ?? 'Error al analizar la compatibilidad.',
+                ], 502);
+            }
+        } catch (ConnectionException) {
+            return response()->json([
+                'message' => 'No se puede conectar con el servicio de análisis.',
+            ], 502);
+        }
+
+        $result = $analyzeResponse->json();
+        $recommendations = $result['recommendations'] ?? [];
+
+        $analysis = $request->user()->analyses()->create([
+            'cv_id' => $cv->id,
+            'offer_id' => $offer->id,
+            'match_percentage' => $result['match_percentage'] ?? 0,
+            'detected_skills' => $result['detected_skills'] ?? [],
+            'missing_skills' => $result['missing_skills'] ?? [],
+            'recommendations' => is_array($recommendations) ? implode("\n", $recommendations) : (string) $recommendations,
+            'status' => 'completed',
+        ]);
+
+        return response()->json(
+            $analysis->load(['cv:id,original_name', 'offer:id,title,company']),
+            201
+        );
+    }
+
+    public function show(Request $request, Analysis $analysis)
+    {
+        abort_if($analysis->user_id !== $request->user()->id, 403);
+
+        return $analysis->load(['cv:id,original_name', 'offer:id,title,company']);
+    }
+
+    public function destroy(Request $request, Analysis $analysis)
+    {
+        abort_if($analysis->user_id !== $request->user()->id, 403);
+
+        $analysis->delete();
+
+        return response()->noContent();
+    }
+}

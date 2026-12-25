@@ -75,3 +75,96 @@
   border: 1px solid #444;
   border-radius: 6px;
 }
+
+.analyses-page {
+  max-width: 680px;
+}
+
+.analysis-form {
+  max-width: 100%;
+  margin-top: 0;
+}
+
+.analysis-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.analysis-form select {
+  padding: 0.6rem;
+  border-radius: 6px;
+  border: 1px solid #555;
+  font-size: 1rem;
+  background-color: transparent;
+  color: inherit;
+}
+
+.analysis-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.match-badge {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background-color: #646cff;
+  color: white;
+}
+
+.analysis-meta {
+  margin: 0.25rem 0 0;
+  opacity: 0.8;
+  font-size: 0.9rem;
+}
+
+.analysis-subtitle {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.skills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.skill-tag {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.skill-found {
+  background-color: rgba(46, 204, 113, 0.2);
+  border: 1px solid #2ecc71;
+}
+
+.skill-missing {
+  background-color: rgba(255, 107, 107, 0.2);
+  border: 1px solid #ff6b6b;
+}
+
+.tips-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.tips-list li {
+  border: none;
+  padding: 0;
+}
